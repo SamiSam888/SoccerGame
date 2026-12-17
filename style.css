@@ -3,3 +3,37 @@
 @media(max-width:1000px){.layout{grid-template-columns:185px minmax(0,1fr)}.sidebar{padding:20px 10px}.market-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.two{grid-template-columns:1fr}.hero{grid-template-columns:1fr 1fr}.hero .crest.big{width:64px;height:73px;font-size:27px}}
 @media(max-width:700px){.layout{display:block}.sidebar{position:sticky;top:0;height:auto;padding:9px 12px;z-index:20;gap:7px;border-right:0;border-bottom:1px solid var(--line)}.sidebar .brand{font-size:23px}.sidebar .brand-mark{width:29px;height:29px;font-size:22px}.sidebar .club-panel,.sidebar-footer,.sidebar .bottom{display:none}.nav{flex-direction:row;overflow:auto;gap:4px}.nav button{white-space:nowrap;font-size:12px;padding:8px 9px;gap:5px}.nav .sym{font-size:13px;width:auto}.nav button.active{box-shadow:inset 0 -2px var(--green)}.main{padding:17px 12px 28px}.topbar{margin-bottom:14px;gap:5px}.topbar .stats-inline{gap:4px}.topbar .tag{font-size:9px;padding:4px 5px}.topbar strong{font-size:14px}.hero{grid-template-columns:1fr;padding:17px;gap:12px}.hero h1{font-size:44px}.hero .actions{margin-top:15px}.fixture-card{padding:12px}.versus{margin:10px 0}.grid4{grid-template-columns:repeat(2,1fr);gap:7px;margin:12px 0}.stat{padding:12px}.stat strong{font-size:29px}.card{padding:13px}.market-grid{grid-template-columns:1fr 1fr;gap:8px}.market-player{padding:11px}.market-player .portrait{display:none}.player-top h3{font-size:21px}.setup{padding:18px 12px}.setup .brand{margin-bottom:20px}.setup-head{display:block}.setup-head h1{font-size:48px}.club-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}.club-select{padding:9px;gap:7px;font-size:12px}.club-select .crest{width:33px;height:38px;font-size:13px}.match-view{padding:7px}.scorebar{padding:7px;gap:8px}.score-team{font-size:11px;gap:5px}.score-team .crest{width:30px;height:34px;font-size:12px}.score-center strong{font-size:28px}.match-top .brand{font-size:20px}.match-top .brand-mark{display:none}.match-bottom{font-size:11px}.keys{display:none}.touch-controls{display:flex}.stadium canvas{max-height:none}.match-banner{font-size:15px;padding:4px 8px}.match-overlay .modal{padding:10px;font-size:12px}.match-overlay .score-large{font-size:36px}.match-overlay .modal h2{font-size:23px}.match-overlay .modal p{margin:4px 0}.match-overlay .btn{min-height:32px;padding:6px 10px}.pitch{height:370px}.slot{min-width:54px}.slot small{font-size:9px}}
 @media(pointer:coarse){.touch-controls{display:flex}}
+
+/* Follow-camera match layout: bigger usable field, no canvas letterboxing. */
+.match-view{max-width:1500px;padding:9px clamp(8px,1.5vw,20px) 20px}
+.match-top{margin-bottom:7px}
+.stadium{width:100%;margin:8px auto 0;max-width:min(100%,calc((100dvh - 165px)*1.6))}
+.stadium canvas{width:100%;height:auto;max-height:none;aspect-ratio:auto;object-fit:fill;cursor:crosshair;touch-action:none}
+.match-bottom{max-width: min(100%,calc((100dvh - 165px)*1.6));margin:8px auto 0}
+.aim-hint{font-size:12px;color:#b9c7ce;text-align:center;margin-top:7px}
+.touch-controls{max-width:600px;margin:10px auto 0}
+.touch-controls button{min-height:44px}
+@media(max-width:720px) and (orientation:portrait){
+ .stadium,.match-bottom{max-width:100%}
+ .stadium canvas{aspect-ratio:auto}
+ .aim-hint{font-size:11px}
+ .touch-controls{padding:0 4px}
+}
+@media(pointer:coarse) and (orientation:landscape){
+ .match-view{display:grid;grid-template-columns:minmax(0,1fr) 170px;gap:5px 12px;align-items:start;padding:5px 8px}
+ .match-top,.scorebar{grid-column:1/-1}
+ .match-top .brand{font-size:18px}
+ .scorebar{padding:4px 10px}
+ .score-team .crest{width:28px;height:30px;font-size:11px}
+ .score-center strong{font-size:25px}
+ .stadium{grid-column:1;grid-row:3/6;max-width:min(100%,calc((100dvh - 104px)*1.6));margin:0 auto}
+ .match-bottom{grid-column:2;max-width:100%;display:block;margin:0}
+ .active-info{min-width:0}
+ .match-bottom .keys{display:none}
+ .match-bottom .tag{display:inline-block;margin-top:4px}
+ .aim-hint{grid-column:2;font-size:10px;margin-top:1px}
+ .touch-controls{grid-column:2;flex-direction:column;margin:0;gap:5px;max-width:100%}
+ .touch-controls .dpad{grid-template:repeat(2,34px)/repeat(3,44px);justify-content:center}
+ .touch-controls button{min-height:30px;font-size:11px}
+ .touch-actions button{padding:4px 5px}
+}

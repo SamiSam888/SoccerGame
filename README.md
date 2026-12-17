@@ -11,15 +11,15 @@ Open http://localhost:8000. Alternatively publish the repository root with GitHu
 
 ## Controls
 - WASD or arrows: move
-- Shift or space: sprint
-- X: pass (on attack), tackle (on defense)
-- C: shoot (on attack), tackle (on defense)
+- Shift: sprint
+- Space: pass on attack or tackle on defense; X also works
+- Double-tap Space: shoot; C also works
 - Z: through pass
 - Q: switch player
 - Esc or P: pause
-- Touch controls are available on mobile devices.
+- Tap/click a teammate to pass or select on defense. Tap the attacking goal or swipe toward it to aim a shot. Touch controls are available on mobile devices.
 
-Matches last three real minutes, with halftime, side changes, goals, keeper saves, corners, throw-ins and goal kicks. Build your starting XI, choose four formations and three team strategies, sign or sell players, and play or simulate every round. At season end, three clubs move each way between adjacent divisions. Teams play home and away in a single table per tier. Generated player names, ratings, wages (informational only), club colors, crests, budgets, fixtures, and the promotion system are fictional game data. The game is not affiliated with MLS, USL, or any clubs.
+Matches last four real minutes with a larger, scrolling pitch, with halftime, side changes, goals, keeper saves, corners, throw-ins and goal kicks. Build your starting XI, choose four formations and three team strategies, sign or sell players, and play or simulate every round. At season end, three clubs move each way between adjacent divisions. Teams play home and away in a single table per tier. Generated player names, ratings, wages (informational only), club colors, crests, budgets, fixtures, and the promotion system are fictional game data. The game is not affiliated with MLS, USL, or any clubs.
 
 ## Verification
 ```sh
