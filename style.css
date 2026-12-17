@@ -7,9 +7,9 @@
 /* Follow-camera match layout: bigger usable field, no canvas letterboxing. */
 .match-view{max-width:1500px;padding:9px clamp(8px,1.5vw,20px) 20px}
 .match-top{margin-bottom:7px}
-.stadium{width:100%;margin:8px auto 0;max-width:min(100%,calc((100dvh - 165px)*1.6))}
+.stadium{width:100%;margin:8px auto 0;max-width:min(100%,calc((100dvh - 209px)*1.6))}
 .stadium canvas{width:100%;height:auto;max-height:none;aspect-ratio:auto;object-fit:fill;cursor:crosshair;touch-action:none}
-.match-bottom{max-width: min(100%,calc((100dvh - 165px)*1.6));margin:8px auto 0}
+.match-bottom{max-width: min(100%,calc((100dvh - 209px)*1.6));margin:8px auto 0}
 .aim-hint{font-size:12px;color:#b9c7ce;text-align:center;margin-top:7px}
 .touch-controls{max-width:600px;margin:10px auto 0}
 .touch-controls button{min-height:44px}

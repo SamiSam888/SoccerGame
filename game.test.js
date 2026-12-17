@@ -21,7 +21,7 @@ test('tap teammate selects exact pass recipient with reception assist; tap goal 
  m.kickoff(0);let p=m.current(),end={x:p.x+120,y:p.y+20};assert(m.pointerAction({x:p.x,y:p.y},end));assert.equal(m.ball.kind,'shot');
 });
 test('camera scrolls across larger pitch and always clamps to world',()=>{
- const c=clubs(),m=new SoccerMatch(c[0],c[1],c[0].id);m.setViewport(730,690);let p=m.current(),before=m.camera.x;
+ const c=clubs(),m=new SoccerMatch(c[0],c[1],c[0].id);assert(PITCH.right-PITCH.left>=1900);assert(PITCH.bottom-PITCH.top>=900);m.setViewport(730,690);let p=m.current(),before=m.camera.x;
  p.x=PITCH.right-6;p.y=PITCH.bottom-6;m.ball.x=p.x;m.ball.y=p.y;for(let i=0;i<120;i++)m.updateCamera(.03);
  assert(m.camera.x>before);assert(m.camera.x<=PITCH.width-m.camera.w);assert(m.camera.y<=PITCH.height-m.camera.h);
  p.x=PITCH.left+6;p.y=PITCH.top+6;m.ball.x=p.x;m.ball.y=p.y;for(let i=0;i<120;i++)m.updateCamera(.03);assert(m.camera.x>=0);assert(m.camera.x<before);
