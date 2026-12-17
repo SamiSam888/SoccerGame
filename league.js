@@ -117,7 +117,7 @@ export function schedule(ids){
 export function newCareer(user){
  const teams=clubs();if(!teams.some(c=>c.id===user))throw Error('Unknown club');
  let s={version:1,user,season:2026,week:0,teams,calendar:[],market:[],news:['A new era begins. Three divisions, one football pyramid.'],history:[]};
- beginSeason(s);return s;
+ beginSeason(s);academyPlayers(s);return s;
 }
 function beginSeason(s){
  s.week=0;s.calendar=TIERS.map((_,i)=>schedule(s.teams.filter(c=>c.tier===i).map(c=>c.id)));s.market=makeMarket(s);
@@ -141,17 +141,25 @@ export function advance(s,result=null,random=Math.random){
  const own=nextFixture(s);
  for(const f of fixtures(s))record(s,f,f===own&&result?result:simulate(s,f,random));
  if(own){let c=club(s),home=own.home===c.id,op=club(s,home?own.away:own.home),[h,a]=own.result;let gf=home?h:a,ga=home?a:h;let earnings=(home?180:110)+(gf>ga?115:gf===ga?55:15);c.budget+=earnings;s.news.unshift(c.short+' '+gf+'–'+ga+' '+op.short+' · '+(gf>ga?'Victory':gf===ga?'Draw':'Defeat')+' · +$'+earnings+'k');}
- s.week++;if(s.week%4===0)s.market=makeMarket(s);return true;
+ academyPlayers(s);
+ s.week++;
+ if(s.week%8===0)for(const p of s.youth)develop(p,1);if(s.week%4===0)s.market=makeMarket(s);return true;
 }
 export function rollover(s){
  if(s.week<maxWeeks(s))return false;
  let ranks=TIERS.map((_,i)=>table(s,i)),u=club(s),rank=ranks[u.tier].indexOf(u)+1,old=u.tier;
+ const grant=funding(s);academyPlayers(s);
  s.history.unshift({year:s.season,tier:old,rank,pts:u.pts,club:u.name,champion:ranks[0][0].name});
  for(let i=0;i<2;i++){ranks[i].slice(-3).forEach(c=>c.tier=i+1);ranks[i+1].slice(0,3).forEach(c=>c.tier=i);}
  let change=u.tier<old?'PROMOTED':u.tier>old?'RELEGATED':'Season complete';
  s.news.unshift(change+' · '+u.name+' starts '+(s.season+1)+' in '+TIERS[u.tier]);
- for(const c of s.teams){c.budget+= [5000,2500,1100][c.tier];c.squad.forEach(p=>{p.age++;p.ovr=clamp(p.ovr+(p.age<25?1:p.age>32?-1:0),43,95)});Object.assign(c,{played:0,w:0,d:0,l:0,gf:0,ga:0,pts:0});}
- s.season++;beginSeason(s);return true;
+ for(const c of s.teams){c.budget+=c===u?grant.total:[5000,2500,1100][c.tier];c.squad.forEach(p=>{p.age++;if(p.potential&&p.age<=24){develop(p,2);return}p.ovr=clamp(p.ovr+(p.age<25?1:p.age>32?-1:0),43,95)});Object.assign(c,{played:0,w:0,d:0,l:0,gf:0,ga:0,pts:0});}
+ s.lastGrant=grant;
+ s.news.unshift('Transfer funds +$'+grant.total+'k · '+change);
+ const leaving=s.youth.filter(p=>++p.age>18);
+ if(leaving.length)s.news.unshift('Aged out of the academy · '+leaving.map(p=>p.name).join(', '));
+ s.youth=s.youth.filter(p=>p.age<=18);
+ s.season++;beginSeason(s);intake(s,Math.min(4,12-s.youth.length));return true;
 }
 export function makeMarket(s){
  let r=rng(s.season*1000+s.week+club(s).budget),base=72-club(s).tier*8;
@@ -164,4 +172,46 @@ export function sign(s,id){
 export function sell(s,id){
  let c=club(s),p=c.squad.find(p=>p.id===id);if(!p||c.squad.length<=16||c.squad.filter(q=>role(q.pos)===role(p.pos)).length<=(role(p.pos)==='GK'?2:role(p.pos)==='DEF'?5:4))return false;
  c.squad=c.squad.filter(q=>q.id!==id);c.lineup=c.lineup.map(v=>v===id?null:v);c.budget+=Math.round(p.fee*.65);s.news.unshift(p.name+' transferred out');return true;
+}
+
+export function funding(s){
+ const c=club(s),rows=table(s,c.tier),rank=rows.indexOf(c)+1;
+ const tier=c.tier+(rank<=3&&c.tier>0?-1:rank>rows.length-3&&c.tier<2?1:0);
+ const base=[5000,2500,1100][tier];
+ const growth=Math.round(base*Math.min(10,s.history.length+1)*.05);
+ const bonus=Math.round(base*.5*(rows.length-rank)/(rows.length-1));
+ return {base,growth,bonus,total:base+growth+bonus};
+}
+function intake(s,count){
+ const c=club(s),r=rng(s.season*10007+s.teams.indexOf(c)*7919);
+ const positions=['GK','CB','RB','LB','DM','CM','AM','LW','RW','ST'];
+ const start=Math.floor(r()*positions.length);
+ for(let i=0;i<count;i++){
+  const p=makePlayer('y'+s.season+'-'+i,positions[(start+i*3)%10],c.base-17,r);
+  p.age=15+Math.floor(r()*3);
+  p.potential=Math.min(95,p.ovr+12+Math.floor(r()*21));
+  p.entry=p.ovr;
+  s.youth.push(p);
+ }
+}
+export function academyPlayers(s){
+ if(!s.youth){s.youth=[];intake(s,6)}
+ return s.youth;
+}
+function develop(p,n){
+ const gain=Math.min(n,Math.max(0,p.potential-p.ovr));
+ if(!gain)return;
+ p.ovr+=gain;
+ for(const k of ['pace','pass','shot','def','stamina'])p[k]=Math.min(99,p[k]+gain);
+ p.fee=Math.round((p.ovr-35)**2*1.2);
+ p.wage=Math.round((p.ovr-35)*.44);
+}
+export function promote(s,id){
+ const c=club(s),list=academyPlayers(s),i=list.findIndex(p=>p.id===id);
+ if(i<0||c.squad.length>=32)return false;
+ const [p]=list.splice(i,1);
+ p.number=Math.max(...c.squad.map(q=>q.number))+1;
+ c.squad.push(p);
+ s.news.unshift(p.name+' joins the first team from the academy · '+p.ovr+' OVR');
+ return true;
 }
