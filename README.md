@@ -33,3 +33,12 @@ Tests cover league counts, unique starting lineups, round-robin scheduling, comp
 - https://www.uslleaguetwo.com/news_article/show/1354187
 
 The USL League Two lineup is a playable selection, not the entire real-world 158-club field. All real-world team names are used for identification only. The simulation is deliberately arcade-oriented rather than a complete reproduction of the Laws of the Game (no offsides, cards, penalty kicks, or substitutions during a match).
+
+
+## Dream Squad
+Select **Dream Squad** from the mode switcher. Its separate browser-local save starts with a generated squad of 20 players. Play full matches to earn scout credits (3 for a win, 2 for a draw, 1 for a loss), coins and match XP for players who appeared. Three credits let you choose one of three recruits. Earned coins can be spent on training. Select formations, starting XI, tactics and substitutions like career mode. There are no purchases or paid packs.
+
+## Online rooms
+Select **Online rooms**, choose your Dream Squad, career club or exhibition team, and create a private 8-character room code. A friend joins using that code; the host then starts the match. Each player controls one side in the same real-time game. The host simulates the match, while the guest sends control inputs and receives snapshots. Half time resumes automatically and pausing is disabled in online play. Completed Dream Squad matches earn normal rewards; leaving early does not award rewards.
+
+Rooms use PeerJS (pinned client 1.5.5) and its public cloud signaling service; the game otherwise remains static and works on GitHub Pages. Both browsers must be online and able to establish WebRTC. Restrictive networks may require a TURN relay, which is not provisioned. This is casual peer-to-peer play, not an authenticated or anti-cheat competitive service. Saves are per-browser, and a host closing the tab ends the room. No online leaderboard or account synchronization is included.

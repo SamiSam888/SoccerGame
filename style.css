@@ -37,3 +37,18 @@
  .touch-controls button{min-height:30px;font-size:11px}
  .touch-actions button{padding:4px 5px}
 }
+
+
+/* Dream Squad and private rooms */
+.mode-nav{display:flex;flex-wrap:wrap;gap:5px;margin:18px 0 22px;padding:5px;border:1px solid var(--line);background:#131e29;border-radius:10px}
+.mode-nav button{padding:9px 11px;border-radius:6px;color:var(--muted);font-weight:750;white-space:nowrap;flex:1}
+.mode-nav button.active{color:var(--dark);background:var(--green)}
+.sidebar .mode-nav{flex-direction:column;margin:12px 0}.sidebar .mode-nav button{text-align:left}
+.mode-page{max-width:1120px;margin:auto}.mode-page .card{margin-bottom:12px}.mode-title h1{font-size:clamp(40px,6vw,64px);line-height:1}.mode-page .toolbar{flex-wrap:wrap}
+.dream-hero{min-height:210px;margin-bottom:18px}.dream-hero h2{font-size:clamp(36px,6vw,60px);line-height:1;margin:10px 0}
+.dream-emblem{display:grid;justify-items:center;gap:8px;align-self:center}.dream-emblem .crest{width:86px;height:86px;font-size:28px}.dream-emblem input{max-width:190px;text-align:center}
+.mode-page input,.mode-page select{color:var(--text);background:#111d28;border:1px solid var(--line);padding:10px;border-radius:7px;min-width:0}
+.dream-stats .stat strong{font-size:clamp(24px,4vw,36px)}.dream-player{display:grid;gap:10px}.dream-player .rating{margin-left:auto}.dream-player progress{width:100%;accent-color:var(--green)}
+.dream-reward{display:grid;gap:4px;padding:12px;margin:10px 0;background:#243d30;border:1px solid #516c40;border-radius:8px;color:#e6ffb6}
+.online-team{display:flex;justify-content:space-between;gap:18px;align-items:center;flex-wrap:wrap}.online-team>div:first-child{display:flex;align-items:center;gap:14px}.online-pickers{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.room-card{display:flex;flex-direction:column;gap:14px;align-items:flex-start;min-height:180px}.room-card p{margin:0}.room-code{letter-spacing:.14em;font:800 clamp(26px,6vw,48px) monospace;color:var(--green);user-select:all}.room-card #room-code{font:700 20px monospace;letter-spacing:.12em;text-transform:uppercase;width:100%;max-width:320px}.room-card .line{width:100%}
+@media(max-width:720px){.sidebar .mode-nav{flex-direction:row;margin:7px 0;grid-column:1/-1}.sidebar .mode-nav button{text-align:center;padding:7px;font-size:12px}.mode-page .mode-nav button{font-size:13px}.mode-page .hero{display:flex;flex-direction:column;align-items:flex-start}.dream-emblem{align-self:flex-start;grid-template-columns:auto 1fr}.dream-emblem small{grid-column:2}.online-pickers{width:100%}.mode-title{margin:12px 0}.room-card{min-height:0}}

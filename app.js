@@ -1,6 +1,9 @@
 import {TIERS,FORMATIONS,role,clubs,newCareer,club,table,lineup,teamPower,fixtures,nextFixture,maxWeeks,advance,rollover,sign,sell,funding,academyPlayers,promote,reprice} from './league.js?v=9';
-import {SoccerMatch,renderMatch} from './match.js?v=12';
+import {SoccerMatch,renderMatch} from './match.js?v=13';
+import {loadDream,saveDream,opponent,reward,scout,claim,train,release,xpNeeded,usedPlayers} from './dream.js?v=1';
+import {Room,roomCode,cleanCode,safeTeam,snapshot,applySnapshot,applyInput,movementKeys} from './online.js?v=1';
 const app=document.querySelector('#app'),KEY='touchline-career-v1';
+let mode='career',dream=loadDream(),dreamTab='team',dreamSlot=null,room=null,roomStatus='',roomJoin='',roomTeam='dream',matchKind='career',rewardSummary=null,onlineDream=false,onlineLast=0,onlineSent=0,remoteInputAt=0,halfAt=0,onlineStartAt=0;
 let state=null,page='overview',tierView=0,setupTier=0,selection='0-24',query='',match=null,raf=0,chosenSlot=null,notice='',matchSaved=false;
 try{let s=JSON.parse(localStorage.getItem(KEY));if(s?.version===1&&s.teams?.length&&s.calendar?.length)state=s}catch{}
 if(state)reprice(state);
@@ -11,15 +14,16 @@ const brand=()=>'<div class="brand"><b class="brand-mark">T</b>TOUCH<span>LINE</
 const crest=(c,size='')=>'<span class="crest '+size+'" style="--club:'+c.color+'">'+esc(c.short)+'</span>';
 const btn=(label,action,cls='')=>'<button class="btn '+cls+'" data-action="'+action+'">'+label+'</button>';
 const readClub=()=>club(state);
+const modeNav=()=>'<div class="mode-nav">'+[['career','Career'],['dream','Dream Squad'],['online','Online rooms']].map(([id,n])=>'<button class="'+(mode===id?'active':'')+'" data-action="mode:'+id+'">'+n+'</button>').join('')+'</div>';
 const tierTabs=(selected,action)=>'<div class="tabs">'+TIERS.map((t,i)=>'<button class="'+(selected===i?'active':'')+'" data-action="'+action+':'+i+'">'+t+'</button>').join('')+'</div>';
 const headings={overview:'Club overview',squad:'Squad & tactics',table:'League standings',fixtures:'Match calendar',academy:'Youth academy',transfers:'Transfer market',history:'Career history'};
 const navs=[['overview','⌂','Clubhouse'],['squad','▣','Squad'],['table','≡','Standings'],['fixtures','▤','Fixtures'],['transfers','⇄','Transfers'],['academy','☆','Academy'],['history','◷','History']];
 function shell(content){
- let c=readClub();return '<div class="layout"><aside class="sidebar">'+brand()+'<div class="club-panel">'+crest(c)+'<div><div class="club-name">'+esc(c.name)+'</div><small>'+TIERS[c.tier]+'</small></div></div><nav class="nav">'+navs.map(([id,s,l])=>'<button data-action="nav:'+id+'" class="'+(page===id?'active':'')+'"><span class="sym">'+s+'</span>'+l+'</button>').join('')+'</nav><div class="bottom">'+btn('New career','reset','secondary small')+'</div><div class="sidebar-footer">Original football career game<br>v0.3 · Offline save</div></aside><main class="main"><div class="topbar"><div><div class="eyebrow">Season '+state.season+' / '+headings[page]+'</div><h2>'+esc(c.name)+'</h2></div><div class="stats-inline"><span class="tag">Week '+Math.min(state.week+1,maxWeeks(state))+'</span><span class="tag good"><strong>'+money(c.budget)+'</strong></span></div></div>'+(notice?'<div class="notice">'+esc(notice)+'</div>':'')+content+'</main></div>';
+ let c=readClub();return '<div class="layout"><aside class="sidebar">'+brand()+modeNav()+'<div class="club-panel">'+crest(c)+'<div><div class="club-name">'+esc(c.name)+'</div><small>'+TIERS[c.tier]+'</small></div></div><nav class="nav">'+navs.map(([id,s,l])=>'<button data-action="nav:'+id+'" class="'+(page===id?'active':'')+'"><span class="sym">'+s+'</span>'+l+'</button>').join('')+'</nav><div class="bottom">'+btn('New career','reset','secondary small')+'</div><div class="sidebar-footer">Original football career game<br>v0.3 · Offline save</div></aside><main class="main"><div class="topbar"><div><div class="eyebrow">Season '+state.season+' / '+headings[page]+'</div><h2>'+esc(c.name)+'</h2></div><div class="stats-inline"><span class="tag">Week '+Math.min(state.week+1,maxWeeks(state))+'</span><span class="tag good"><strong>'+money(c.budget)+'</strong></span></div></div>'+(notice?'<div class="notice">'+esc(notice)+'</div>':'')+content+'</main></div>';
 }
 function setup(){
  let options=clubs(),selected=options.find(c=>c.id===selection);
- app.innerHTML='<main class="setup">'+brand()+'<section class="setup-head"><div><div class="eyebrow">American soccer career</div><h1>Build your<br><span style="color:var(--green)">football legacy.</span></h1><p>Take control of a club. Play 11v11, build a squad and climb a connected three-division league pyramid.</p></div><div class="tag good">67 playable clubs</div></section><div class="toolbar">'+tierTabs(setupTier,'setup-tier')+'<input class="search" placeholder="Search clubs" id="club-search" value="'+esc(query)+'"></div><div class="club-grid" id="club-grid">'+setupCards(options)+'</div><div class="setup-footer"><div><div class="eyebrow">Selected club</div><strong>'+esc(selected.name)+'</strong> <small>'+TIERS[selected.tier]+'</small></div>'+btn('Start career  →','start')+'</div><p class="muted" style="font-size:11px;margin:12px 0">v0.3 · Fictional promotion rules and generated rosters. Not affiliated with MLS, USL or any club.</p></main>';
+ app.innerHTML='<main class="setup">'+brand()+modeNav()+'<section class="setup-head"><div><div class="eyebrow">American soccer career</div><h1>Build your<br><span style="color:var(--green)">football legacy.</span></h1><p>Take control of a club. Play 11v11, build a squad and climb a connected three-division league pyramid.</p></div><div class="tag good">67 playable clubs</div></section><div class="toolbar">'+tierTabs(setupTier,'setup-tier')+'<input class="search" placeholder="Search clubs" id="club-search" value="'+esc(query)+'"></div><div class="club-grid" id="club-grid">'+setupCards(options)+'</div><div class="setup-footer"><div><div class="eyebrow">Selected club</div><strong>'+esc(selected.name)+'</strong> <small>'+TIERS[selected.tier]+'</small></div>'+btn('Start career  →','start')+'</div><p class="muted" style="font-size:11px;margin:12px 0">v0.3 · Fictional promotion rules and generated rosters. Not affiliated with MLS, USL or any club.</p></main>';
  document.querySelector('#club-search').addEventListener('input',e=>{query=e.target.value;document.querySelector('#club-grid').innerHTML=setupCards(options)})
 }
 function setupCards(options){return options.filter(c=>(query?c.name.toLowerCase().includes(query.toLowerCase()):c.tier===setupTier)).map(c=>'<button data-action="club:'+c.id+'" class="club-select '+(selection===c.id?'selected':'')+'">'+crest(c)+'<div><div class="club-name">'+esc(c.name)+'</div><small>'+TIERS[c.tier]+' · '+Math.round(teamPower(c))+' OVR</small></div></button>').join('')||'<p class="muted">No matching clubs.</p>'}
@@ -63,10 +67,15 @@ function academy(){
 }
 function market(){let c=readClub();return '<div class="toolbar"><div><h1 style="font-size:46px">Transfer market</h1><small>Elite players appear occasionally. New prospects arrive every four weeks.</small></div><span class="tag good">Budget '+money(c.budget)+'</span></div>'+forecast()+'<div class="market-grid">'+state.market.map(p=>'<div class="card market-player"><div class="player-top"><div class="portrait">'+p.pos+'</div><div><h3>'+esc(p.name)+'</h3><small>'+p.pos+' · '+p.age+' years</small></div><span class="rating" style="margin-left:auto">'+p.ovr+'</span></div><div class="attributes">'+[['PAC',p.pace],['PAS',p.pass],['SHO',p.shot],['DEF',p.def],['STA',p.stamina],['OVR',p.ovr]].map(([l,n])=>'<span>'+l+'<strong>'+n+'</strong></span>').join('')+'</div><div class="line"><span>Transfer fee</span><strong>'+money(p.fee)+'</strong></div><button class="btn" data-action="sign:'+p.id+'" '+(p.fee>c.budget||c.squad.length>=32?'disabled':'')+'>Sign player</button></div>').join('')+'</div>'}
 function history(){return '<div class="toolbar"><h1 style="font-size:46px">Career history</h1>'+btn('New career','reset','secondary small')+'</div><div class="card">'+(state.history.length?state.history.map(h=>'<div class="line"><div><h3>'+h.year+' · '+TIERS[h.tier]+'</h3><small>MLS champion: '+esc(h.champion)+'</small></div><strong>#'+h.rank+' · '+h.pts+' pts</strong></div>').join(''):'<h2>Make history.</h2><p class="muted" style="margin-top:12px">Your completed seasons, final positions and champions will appear here.</p>')+'</div>'}
-function render(){if(!state){setup();return}app.innerHTML=shell(({overview,squad,table:standings,fixtures:calendar,transfers:market,academy,history}[page]||overview)());if(page==='squad'){document.querySelector('#formation').onchange=e=>{readClub().formation=e.target.value;readClub().lineup=[];chosenSlot=null;save();render()};document.querySelector('#tactic').onchange=e=>{readClub().tactic=e.target.value;save();render()}}}
+function render(){if(mode==='dream'){renderDream();return}if(mode==='online'){renderOnline();return}if(!state){setup();return}app.innerHTML=shell(({overview,squad,table:standings,fixtures:calendar,transfers:market,academy,history}[page]||overview)());if(page==='squad'){document.querySelector('#formation').onchange=e=>{readClub().formation=e.target.value;readClub().lineup=[];chosenSlot=null;save();render()};document.querySelector('#tactic').onchange=e=>{readClub().tactic=e.target.value;save();render()}}}
 function modal(title,body,actions){let old=document.querySelector('.modal-back');if(old)old.remove();let el=document.createElement('div');el.className='modal-back';el.innerHTML='<div class="modal" role="dialog" aria-modal="true"><h2>'+title+'</h2>'+body+'<div class="actions">'+actions+'</div></div>';app.append(el)}
 function handle(action){
- let [a,v]=action.split(':');notice='';if(a==='club'){selection=v;setup();return}if(a==='setup-tier'){setupTier=+v;query='';setup();return}if(a==='start'){state=newCareer(selection);tierView=club(state).tier;page='overview';save();render();return}if(a==='close'){document.querySelector('.modal-back')?.remove();return}
+ let [a,v]=action.split(':');notice='';
+ if(a==='mode'){closeRoom();mode=v;dreamSlot=null;render();return}
+ if(a.startsWith('dream-')){handleDream(a,v);return}
+ if(a.startsWith('room-')){handleRoom(a,v);return}
+ if(matchKind==='online'&&match&&['pause','resume','reshape','substitute','exit-match','abandon'].includes(a)){if(a==='exit-match'||a==='abandon'){leaveOnline('You left the room.');}return}
+ if(a==='club'){selection=v;setup();return}if(a==='setup-tier'){setupTier=+v;query='';setup();return}if(a==='start'){state=newCareer(selection);tierView=club(state).tier;page='overview';save();render();return}if(a==='close'){document.querySelector('.modal-back')?.remove();return}
  if(a==='nav'){page=v;chosenSlot=null;if(v==='table')tierView=readClub().tier;render();return}if(a==='tier'){tierView=+v;render();return}
  if(a==='sim'){advance(state);save();render();return}if(a==='skip'){while(state.week<maxWeeks(state)&&!nextFixture(state))advance(state);save();render();return}if(a==='rollover'){rollover(state);tierView=readClub().tier;save();render();return}
  if(a==='reshape'){
@@ -89,9 +98,15 @@ function handle(action){
 }
 app.addEventListener('click',e=>{let a=e.target.closest('[data-action]');if(a)handle(a.dataset.action)});
 function startMatch(){
- let f=nextFixture(state);if(!f)return;let h=club(state,f.home),a=club(state,f.away);matchSaved=false;match=new SoccerMatch(h,a,state.user,{onEnd:(score)=>{if(!matchSaved){advance(state,score);save();matchSaved=true}overlay()}});
- app.innerHTML='<main class="match-view"><div class="match-top">'+brand()+'<div class="actions">'+btn('Pause · Tactics','pause','secondary small')+' '+btn('Exit','exit-match','secondary small')+'</div></div><div class="scorebar"><div class="score-team">'+crest(h)+esc(h.name)+'</div><div class="score-center"><strong id="score">0 : 0</strong><div id="clock">00:00 • 1ST</div></div><div class="score-team">'+esc(a.name)+crest(a)+'</div></div><div class="stadium"><canvas id="pitch" width="1040" height="690" aria-label="Live eleven-a-side soccer match"></canvas><div id="event" class="match-banner" hidden></div><div id="shot-meter" hidden style="position:absolute;bottom:13%;left:50%;transform:translateX(-50%);width:min(78%,340px);background:#0a1626f5;color:white;border-radius:12px;padding:12px 16px;text-align:center;pointer-events:none;font:bold 13px system-ui;box-shadow:0 5px 20px #0006">TAP AGAIN IN GREEN · C / SPACE<div style="position:relative;height:15px;margin-top:9px;background:linear-gradient(90deg,#ed725c,#ffc759 60%,#ed725c);border-radius:5px"><div id="sweet" style="position:absolute;height:100%;background:#2ddc84;box-shadow:inset 0 0 0 2px #baffcb"></div><div id="needle" style="position:absolute;top:-4px;height:23px;width:4px;background:white;box-shadow:0 0 0 2px #142137;border-radius:3px;transform:translateX(-50%)"></div></div></div><div id="overlay"></div></div><div class="match-bottom"><div class="active-info"><strong id="active-name"></strong><small id="active-pos" style="margin-left:8px"></small><div class="energy"><i id="energy"></i></div></div><div class="keys"><span class="key">WASD / ↑↓←→</span> Move · <span class="key">SPACE</span> Pass / tackle · <span class="key">C ×2</span> Timed shot · <span class="key">Q</span> Switch · <span class="key">SHIFT</span> Sprint</div><div id="possession" class="tag good"></div></div><div class="aim-hint">Tap a teammate to pass · tap the goal or swipe to aim · tap again in green</div><div class="touch-controls"><div class="dpad">'+[['arrowup','▲'],['arrowleft','◀'],['arrowdown','▼'],['arrowright','▶']].map(([k,n])=>'<button data-key="'+k+'" aria-label="'+k+'">'+n+'</button>').join('')+'</div><div class="touch-actions"><button data-key="shift">Sprint</button><button data-key="q">Switch</button><button data-key="pass">Pass / Tackle</button><button data-key="shoot">Shoot</button></div></div></main>';
- for(let b of document.querySelectorAll('[data-key]')){let k=b.dataset.key;b.addEventListener('pointerdown',e=>{e.preventDefault();b.setPointerCapture(e.pointerId);match?.input.add(k);match?.action(k)});for(let name of ['pointerup','pointercancel','lostpointercapture'])b.addEventListener(name,()=>match?.input.delete(k))}
+ let f=nextFixture(state);if(!f)return;let h=club(state,f.home),a=club(state,f.away);
+ launchMatch(h,a,state.user,'career');
+}
+function launchMatch(h,a,user,kind){
+ matchSaved=false;rewardSummary=null;matchKind=kind;onlineLast=onlineSent=remoteInputAt=halfAt=0;onlineStartAt=performance.now();
+ const online=kind==='online',host=online&&room?.host;
+ match=new SoccerMatch(h,a,user,{multiplayer:!!host,onEnd:(score)=>{completeMatch(score);if(host)room?.send(snapshot(match));overlay()}});
+ app.innerHTML='<main class="match-view"><div class="match-top">'+brand()+'<div class="actions">'+(online?'<span class="tag good">ONLINE · '+(host?'HOST':'GUEST')+'</span>':btn('Pause · Tactics','pause','secondary small'))+' '+btn('Exit','exit-match','secondary small')+'</div></div><div class="scorebar"><div class="score-team">'+crest(h)+esc(h.name)+'</div><div class="score-center"><strong id="score">0 : 0</strong><div id="clock">00:00 • 1ST</div></div><div class="score-team">'+esc(a.name)+crest(a)+'</div></div><div class="stadium"><canvas id="pitch" width="1040" height="690" aria-label="Live eleven-a-side soccer match"></canvas><div id="event" class="match-banner" hidden></div><div id="shot-meter" hidden style="position:absolute;bottom:13%;left:50%;transform:translateX(-50%);width:min(78%,340px);background:#0a1626f5;color:white;border-radius:12px;padding:12px 16px;text-align:center;pointer-events:none;font:bold 13px system-ui;box-shadow:0 5px 20px #0006">TAP AGAIN IN GREEN · C / SPACE<div style="position:relative;height:15px;margin-top:9px;background:linear-gradient(90deg,#ed725c,#ffc759 60%,#ed725c);border-radius:5px"><div id="sweet" style="position:absolute;height:100%;background:#2ddc84;box-shadow:inset 0 0 0 2px #baffcb"></div><div id="needle" style="position:absolute;top:-4px;height:23px;width:4px;background:white;box-shadow:0 0 0 2px #142137;border-radius:3px;transform:translateX(-50%)"></div></div></div><div id="overlay"></div></div><div class="match-bottom"><div class="active-info"><strong id="active-name"></strong><small id="active-pos" style="margin-left:8px"></small><div class="energy"><i id="energy"></i></div></div><div class="keys"><span class="key">WASD / ↑↓←→</span> Move · <span class="key">SPACE</span> Pass / tackle · <span class="key">C ×2</span> Timed shot · <span class="key">Q</span> Switch · <span class="key">SHIFT</span> Sprint</div><div id="possession" class="tag good"></div></div><div class="aim-hint">Tap a teammate to pass · tap the goal or swipe to aim · tap again in green</div><div class="touch-controls"><div class="dpad">'+[['arrowup','▲'],['arrowleft','◀'],['arrowdown','▼'],['arrowright','▶']].map(([k,n])=>'<button data-key="'+k+'" aria-label="'+k+'">'+n+'</button>').join('')+'</div><div class="touch-actions"><button data-key="shift">Sprint</button><button data-key="q">Switch</button><button data-key="pass">Pass / Tackle</button><button data-key="shoot">Shoot</button></div></div></main>';
+ for(let b of document.querySelectorAll('[data-key]')){let k=b.dataset.key;b.addEventListener('pointerdown',e=>{e.preventDefault();b.setPointerCapture(e.pointerId);match?.input.add(k);sendAction(k)});for(let name of ['pointerup','pointercancel','lostpointercapture'])b.addEventListener(name,()=>match?.input.delete(k))}
  const canvas=document.querySelector('#pitch'),ctx=canvas.getContext('2d');let last=performance.now(),lastPortrait=null,pointer=null;
  function fit(){let portrait=innerWidth<720&&innerHeight>innerWidth;if(portrait===lastPortrait)return;lastPortrait=portrait;
   let w=portrait?730:1040,h=portrait?690:650;canvas.width=w;canvas.height=h;match?.setViewport(w,h);}
@@ -102,11 +117,22 @@ function startMatch(){
  canvas.addEventListener('pointerup',e=>{if(!match||!pointer||pointer.id!==e.pointerId)return;let end=point(e),r=canvas.getBoundingClientRect(),radius=Math.max(28,Math.min(46,19*match.camera.w/r.width));let start=pointer.start;
   // Avoid interpreting camera movement as a swipe; a tap uses the world point at release.
   if(Math.hypot(e.clientX-pointer.screen.x,e.clientY-pointer.screen.y)<10)start=end;
-  match.pointerAction(start,end,radius);match.aim=null;pointer=null;});
+  sendPointer(start,end,radius);match.aim=null;pointer=null;});
  for(let type of ['pointercancel','lostpointercapture'])canvas.addEventListener(type,()=>{pointer=null;if(match)match.aim=null});
 
- function frame(now){if(!match)return;let m=match,dt=Math.min((now-last)/1000,.05);last=now;fit();m.flushSpace(now);m.step(dt);m.updateCamera(dt);renderMatch(ctx,m);
- const meter=document.querySelector('#shot-meter'),shot=m.meter;
+ function frame(now){if(!match)return;let m=match,dt=Math.min((now-last)/1000,.05);last=now;fit();if(matchKind==='online'){
+  if(!room||room.closed)return;
+  if(room.host){
+   if(m.paused&&!m.ended){if(!halfAt)halfAt=now;if(now-halfAt>2400){m.resume();halfAt=0;overlay()}}
+   if(now-remoteInputAt>1200)m.withControl(1,()=>m.input.clear());
+   m.withControl(1,()=>m.flushSpace(now));m.flushSpace(now);
+   // Brief countdown allows the guest to finish loading before kickoff.
+   if(now-onlineStartAt>1400)m.step(dt);
+   if(now-onlineSent>55||m.ended){onlineSent=now;room.send(snapshot(m))}
+  }else if(now-onlineSent>60){onlineSent=now;room.send({type:'input',keys:movementKeys(m.input)})}
+ }else{m.flushSpace(now);m.step(dt)}
+ m.updateCamera(dt);renderMatch(ctx,m);
+ const meter=document.querySelector('#shot-meter'),shot=m.meter?.player?.side===m.user?m.meter:null;
  meter.hidden=!shot||m.paused;
  if(shot){
   const zone=document.querySelector('#sweet').style;
@@ -115,7 +141,7 @@ function startMatch(){
  }
  document.querySelector('[data-key="shoot"]').textContent=shot?'Finish!':'Shoot';
  document.querySelector('#score').textContent=m.score.join(' : ');document.querySelector('#clock').textContent=String(m.minute).padStart(2,'0')+':00 · '+(m.half===1?'1ST':'2ND')+' · WIN '+m.odds()[m.user*2]+'%';let p=m.current(),e=document.querySelector('#event');e.hidden=!!shot||m.flash<=0;e.textContent=m.event;document.querySelector('#active-name').textContent=p?.name||'';document.querySelector('#active-pos').textContent=p?p.slot+' · '+p.ovr+' OVR':'';document.querySelector('#energy').style.width=(p?.energy||0)+'%';document.querySelector('#possession').textContent=m.piece?m.piece.type.toUpperCase():m.ball.owner?.side===m.user?(m.ball.owner.shield>0?'PROTECTED':'IN POSSESSION'):m.ball.owner?'DEFENDING':'LOOSE BALL';
- if(m.paused&&!document.querySelector('.match-overlay'))overlay();if(!m.ended)raf=requestAnimationFrame(frame)}
+ if(matchKind==='online'&&m.ended){completeMatch(m.score);overlay()}else if(matchKind==='online'&&!m.paused&&document.querySelector('.match-overlay'))overlay();else if(m.paused&&!document.querySelector('.match-overlay'))overlay();if(!m.ended)raf=requestAnimationFrame(frame)}
  raf=requestAnimationFrame(frame);
 }
 function teamSheet(m){
@@ -128,12 +154,99 @@ function teamSheet(m){
  m.subs.map(x=>'<div style="font-size:12px">'+esc(x)+'</div>').join('');
 }
 function overlay(mode=''){let el=document.querySelector('#overlay');if(!el||!match)return;let m=match;if(!m.paused&&!m.ended){el.innerHTML='';return}let final=m.ended,half=m.half===2&&m.minute===45;
+ if(matchKind==='online'&&!final){el.innerHTML='<div class="match-overlay"><div class="modal"><h2>Half time</h2><p>Second half begins shortly.</p></div></div>';return}
  let total=m.stats[0].possession+m.stats[1].possession||1;
  let stats=mode!=='exit'?'<div class="match-result-stats">'+[['Shots',m.stats[0].shots,m.stats[1].shots],['Saves',m.stats[0].saves,m.stats[1].saves],['Completed',m.stats[0].completed,m.stats[1].completed],['Passes',m.stats[0].passes,m.stats[1].passes],['Possession',Math.round(m.stats[0].possession/total*100)+'%',Math.round(m.stats[1].possession/total*100)+'%'],['Fouls',m.stats[0].fouls,m.stats[1].fouls],['Corners',m.stats[0].corners,m.stats[1].corners],['Throw-ins',m.stats[0].throws,m.stats[1].throws],['Tackles',m.stats[0].tackles,m.stats[1].tackles]].map(([l,h,a])=>'<strong>'+h+'</strong><span>'+l+'</span><strong>'+a+'</strong>').join('')+'</div>':'';
- el.innerHTML='<div class="match-overlay" style="grid-template-rows:minmax(0,1fr);overflow:auto"><div class="modal" style="max-height:100%;overflow:auto"><div class="eyebrow">'+(final?'Match complete':mode==='exit'?'Leave match?':half?'Half time':'Match paused')+'</div><div class="score-large">'+m.score.join(' — ')+'</div><p>'+esc(m.clubs[0].name)+' vs '+esc(m.clubs[1].name)+'</p>'+stats+(mode==='exit'?'':teamSheet(m))+(mode==='exit'?'<p>Leaving now will discard the match. Your career will remain at the previous matchday.</p>':'')+'<div class="actions">'+(final?btn('Return to club','continue-match'):mode==='exit'?btn('Resume','resume')+btn('Discard match','abandon','danger'):btn(half?'Start second half':'Resume match','resume'))+'</div></div></div>';
+ el.innerHTML='<div class="match-overlay" style="grid-template-rows:minmax(0,1fr);overflow:auto"><div class="modal" style="max-height:100%;overflow:auto"><div class="eyebrow">'+(final?'Match complete':mode==='exit'?'Leave match?':half?'Half time':'Match paused')+'</div><div class="score-large">'+m.score.join(' — ')+'</div><p>'+esc(m.clubs[0].name)+' vs '+esc(m.clubs[1].name)+'</p>'+stats+(mode==='exit'||(matchKind==='online'&&!final)?'':teamSheet(m))+(final&&rewardSummary?rewardHtml(rewardSummary):'')+(mode==='exit'?'<p>Leaving now will discard the match. No result or progression will be saved.</p>':'')+'<div class="actions">'+(final?btn(matchKind==='career'?'Return to club':matchKind==='dream'?'Return to Dream Squad':'Back to online rooms','continue-match'):mode==='exit'?btn('Resume','resume')+btn('Discard match','abandon','danger'):btn(half?'Start second half':'Resume match','resume'))+'</div></div></div>';
 }
-function togglePause(){if(!match||match.ended)return;match.paused=!match.paused;match.input.clear();match.spacePress=null;match.aim=null;overlay()}
-function endMatch(){cancelAnimationFrame(raf);match=null;page='overview';render()}
-window.addEventListener('keydown',e=>{if(!match)return;if(e.target.tagName==='SELECT')return;let k=e.key.toLowerCase();if(['arrowup','arrowdown','arrowleft','arrowright','w','a','s','d','shift',' ','x','z','c','q','escape','p'].includes(k)){e.preventDefault();if(k==='escape'||k==='p'){if(!e.repeat)togglePause();return}if(k===' '){if(!e.repeat)match.space(performance.now());return}match.input.add(k);if(!e.repeat)match.action(k)}})
-window.addEventListener('keyup',e=>match?.input.delete(e.key.toLowerCase()));window.addEventListener('blur',()=>{if(match&&!match.ended){match.input.clear();match.spacePress=null;match.aim=null;match.paused=true;overlay()}});
+function togglePause(){if(!match||match.ended||matchKind==='online')return;match.paused=!match.paused;match.input.clear();match.spacePress=null;match.aim=null;overlay()}
+function endMatch(){cancelAnimationFrame(raf);match=null;page='overview';if(matchKind==='online'){closeRoom();roomStatus='Match complete.'}matchKind='career';render()}
+window.addEventListener('keydown',e=>{if(!match)return;if(e.target.tagName==='SELECT')return;let k=e.key.toLowerCase();if(['arrowup','arrowdown','arrowleft','arrowright','w','a','s','d','shift',' ','x','z','c','q','escape','p'].includes(k)){e.preventDefault();if(k==='escape'||k==='p'){if(!e.repeat)togglePause();return}if(k===' '){if(!e.repeat)sendSpace();return}match.input.add(k);if(!e.repeat)sendAction(k)}})
+window.addEventListener('keyup',e=>match?.input.delete(e.key.toLowerCase()));window.addEventListener('blur',()=>{if(match&&!match.ended){match.input.clear();match.spacePress=null;match.aim=null;if(matchKind!=='online'){match.paused=true;overlay()}else if(room&&!room.host)room.send({type:'input',keys:[]})}});
+function completeMatch(score){
+ if(matchSaved||!match)return;
+ matchSaved=true;
+ if(matchKind==='career'){advance(state,score);save();return}
+ if(matchKind==='dream'||(matchKind==='online'&&onlineDream)){
+  const own=match.user,ordered=own===0?score:[score[1],score[0]];
+  rewardSummary=reward(dream,ordered,usedPlayers(match,own),matchKind==='online');saveDream(dream);
+ }
+}
+function rewardHtml(r){return '<div class="dream-reward"><strong>'+(r.gf>r.ga?'Victory':r.gf===r.ga?'Draw':'Defeat')+' rewards</strong><div>+'+r.coins+' coins · +'+r.scouts+' scout credits · +'+r.xp+' XP per used player</div>'+(r.upgraded.length?'<small>Improved: '+esc(r.upgraded.join(', '))+'</small>':'')+'</div>'}
+function modeShell(title,body){return '<main class="setup mode-page">'+brand()+modeNav()+'<div class="toolbar mode-title"><div><div class="eyebrow">Touchline</div><h1>'+title+'</h1></div></div>'+(notice?'<div class="notice">'+esc(notice)+'</div>':'')+body+'</main>'}
+function playerCard(p,action,label,disabled=false){
+ return '<div class="card dream-player"><div class="player-top"><div class="portrait">'+esc(p.pos)+'</div><div><h3>'+esc(p.name)+'</h3><small>Potential '+p.potential+' · '+p.appearances+' matches</small></div><span class="rating">'+p.ovr+'</span></div><div class="attributes">'+[['PAC',p.pace],['PAS',p.pass],['SHO',p.shot],['DEF',p.def],['STA',p.stamina]].map(([k,v])=>'<span>'+k+'<strong>'+v+'</strong></span>').join('')+'</div><small>'+(p.ovr>=p.potential?'Maximum potential':p.xp+' / '+xpNeeded(p)+' XP')+'</small><progress value="'+(p.ovr>=p.potential?1:p.xp)+'" max="'+(p.ovr>=p.potential?1:xpNeeded(p))+'"></progress><button class="btn small" data-action="'+action+'" '+(disabled?'disabled':'')+'>'+label+'</button></div>';
+}
+function renderDream(){
+ saveDream(dream);
+ const c=dream.club,xi=lineup(c),selected=dreamSlot!==null?xi[dreamSlot]:null,ids=new Set(xi.map(p=>p.id));
+ const stats='<div class="grid4 dream-stats">'+[['Squad OVR',Math.round(teamPower(c)),'Starting XI'],['Record',dream.w+'–'+dream.d+'–'+dream.l,'W · D · L'],['Coins',dream.coins,'Earned in matches'],['Scout credits',dream.scouts,'3 for a new signing']].map(([l,v,sub])=>'<div class="stat"><div class="eyebrow">'+l+'</div><strong>'+v+'</strong><small>'+sub+'</small></div>').join('')+'</div>';
+ const tabs='<div class="tabs">'+[['team','Starting XI'],['club','Player collection'],['scout','Scouting'],['results','Results']].map(([id,n])=>'<button class="'+(dreamTab===id?'active':'')+'" data-action="dream-tab:'+id+'">'+n+'</button>').join('')+'</div>';
+ let content='';
+ if(dreamTab==='team')content='<div class="two"><section class="card"><div class="card-header"><h2>Starting XI</h2><select id="dream-formation">'+Object.keys(FORMATIONS).map(f=>'<option '+(f===c.formation?'selected':'')+'>'+f+'</option>').join('')+'</select></div><div class="pitch"><div class="circle"></div>'+xi.map((p,i)=>'<button class="slot '+(dreamSlot===i?'selected':'')+'" style="left:'+slots[c.formation][i][0]*100+'%;top:'+slots[c.formation][i][1]*100+'%" data-action="dream-slot:'+i+'"><span class="number">'+p.ovr+'</span><small>'+p.slot+' · '+esc(p.name.split(' ').at(-1))+'</small></button>').join('')+'</div><div class="actions">'+btn('Auto select XI','dream-auto','secondary small')+'<select id="dream-tactic">'+['Balanced','High press','Defensive'].map(t=>'<option '+(t===c.tactic?'selected':'')+'>'+t+'</option>').join('')+'</select></div></section><section class="card"><div class="card-header"><h2>'+ (selected?'Replace '+selected.slot:'Squad')+'</h2><span class="tag">'+c.squad.length+'/60</span></div><small>Select a pitch position, then choose a player.</small><div class="table-wrap"><table><thead><tr><th>Player</th><th>POS</th><th>OVR</th><th></th></tr></thead><tbody>'+[...c.squad].sort((a,b)=>b.ovr-a.ovr).filter(p=>!selected||role(p.pos)===role(selected.slot)).map(p=>'<tr><td>'+esc(p.name)+'<br><small>'+(ids.has(p.id)?'Starting XI':'Reserve')+'</small></td><td>'+p.pos+'</td><td>'+p.ovr+'</td><td>'+(selected?btn('Select','dream-replace:'+p.id,'small'):btn('View','dream-details:'+p.id,'secondary small'))+'</td></tr>').join('')+'</tbody></table></div></section></div>';
+ if(dreamTab==='club')content='<div class="card-header"><h2>Player collection</h2><span class="tag">'+c.squad.length+'/60 players</span></div><p class="muted">Players develop through match XP. Spend 120 earned coins for one additional OVR, up to potential.</p><div class="market-grid">'+[...c.squad].sort((a,b)=>b.ovr-a.ovr).map(p=>playerCard(p,'dream-details:'+p.id,'Player details')).join('')+'</div>';
+ if(dreamTab==='scout')content='<section class="card"><h2>Scout new talent</h2><p>Win: 3 credits · Draw: 2 · Loss: 1. Spend 3 credits to choose one of three free recruits. Your scouts find stronger players as you win more matches.</p>'+(dream.offers?'Choose one signing below.':c.squad.length>=60?'Squad full. Release a reserve from Player collection.':'<button class="btn" data-action="dream-scout" '+(dream.scouts<3?'disabled':'')+'>Scout 3 players · 3 credits</button>')+'</section>'+(dream.offers?'<div class="market-grid">'+dream.offers.map(p=>playerCard(p,'dream-claim:'+p.id,'Sign player')).join('')+'</div>':'');
+ if(dreamTab==='results')content='<section class="card"><h2>Match history</h2>'+(dream.history.length?dream.history.map(r=>'<div class="line"><div><strong>'+r.gf+' – '+r.ga+'</strong> <span class="tag">'+(r.gf>r.ga?'WIN':r.gf===r.ga?'DRAW':'LOSS')+'</span><br><small>'+(r.online?'Online':'AI challenge')+' · +'+r.coins+' coins · +'+r.xp+' XP</small></div><small>+'+r.scouts+' scout credits</small></div>').join(''):'<p>No matches yet. Play your first challenge.</p>')+'</section>';
+ app.innerHTML=modeShell('Dream Squad','<section class="hero dream-hero"><div><div class="eyebrow">Earn every signing</div><h2>'+esc(c.name)+'</h2><p>Build a team from scratch. Play matches to discover recruits, earn training coins and level up your XI.</p><div class="actions">'+btn('▶ Play AI challenge','dream-play')+btn('Play a friend','dream-online','secondary')+'</div></div><div class="dream-emblem">'+crest(c,'big')+'<input id="dream-name" maxlength="30" aria-label="Squad name" value="'+esc(c.name)+'"><small>Custom club name</small></div></section>'+stats+'<div class="toolbar">'+tabs+'</div>'+content);
+ const name=document.querySelector('#dream-name');name.onchange=()=>{c.name=name.value.trim().slice(0,30)||'Dream Squad';c.short=c.name.split(/\s+/).map(w=>w[0]).join('').toUpperCase().slice(0,4)||'DS';saveDream(dream);renderDream()};
+ const f=document.querySelector('#dream-formation'),t=document.querySelector('#dream-tactic');
+ if(f)f.onchange=()=>{c.formation=f.value;c.lineup=[];dreamSlot=null;saveDream(dream);renderDream()};
+ if(t)t.onchange=()=>{c.tactic=t.value;saveDream(dream)};
+}
+function handleDream(a,v){
+ const c=dream.club,p=c.squad.find(p=>p.id===v);
+ if(a==='dream-tab'){dreamTab=v;dreamSlot=null}
+ else if(a==='dream-slot'){dreamSlot=dreamSlot===+v?null:+v}
+ else if(a==='dream-auto'){c.lineup=[];dreamSlot=null}
+ else if(a==='dream-replace'&&p&&dreamSlot!==null){const ids=lineup(c).map(p=>p.id),index=ids.indexOf(v);if(role(p.pos)===role(FORMATIONS[c.formation][dreamSlot])){if(index>=0)ids[index]=ids[dreamSlot];ids[dreamSlot]=v;c.lineup=ids;dreamSlot=null}}
+ else if(a==='dream-play'){mode='dream';return launchMatch(c,opponent(dream),c.id,'dream')}
+ else if(a==='dream-online'){roomTeam='dream';mode='online';return render()}
+ else if(a==='dream-scout'){if(!scout(dream))notice='You need three scout credits and squad space.'}
+ else if(a==='dream-claim'){if(claim(dream,v))notice='New player signed! Select them in Starting XI.'}
+ else if(a==='dream-details'&&p){modal(esc(p.name),playerCard(p,'dream-train:'+p.id,'Train · 120 coins',dream.coins<120||p.ovr>=p.potential),btn('Close','close','secondary')+btn('Release player','dream-confirm-release:'+p.id,'danger'));return}
+ else if(a==='dream-confirm-release'&&p){modal('Release '+esc(p.name)+'?','<p>This permanently removes the player from Dream Squad.</p>',btn('Cancel','close','secondary')+btn('Release','dream-release:'+p.id,'danger'));return}
+ else if(a==='dream-release'){notice=release(dream,v)?'Player released.':'Cannot release: minimum squad or position depth required.'}
+ else if(a==='dream-train'){notice=train(dream,v)?'Training complete: +1 OVR.':'Not enough coins or maximum potential reached.'}
+ if(!saveDream(dream))notice='Browser storage unavailable.';
+ renderDream();
+}
+function closeRoom(){room?.close();room=null;roomStatus=''}
+function chosenTeam(){return roomTeam==='career'&&state?readClub():roomTeam==='club'?clubs().find(c=>c.id===selection)||clubs()[0]:dream.club}
+function renderOnline(){
+ const c=chosenTeam();
+ const selectionHtml='<label class="eyebrow" for="online-team">Your team</label><select id="online-team" '+(room?'disabled':'')+'><option value="dream" '+(roomTeam==='dream'?'selected':'')+'>Dream Squad</option>'+(state?'<option value="career" '+(roomTeam==='career'?'selected':'')+'>Career club</option>':'')+'<option value="club" '+(roomTeam==='club'?'selected':'')+'>Exhibition club</option></select>'+(roomTeam==='club'?'<select id="online-club" '+(room?'disabled':'')+'>'+clubs().map(c=>'<option value="'+c.id+'" '+(c.id===selection?'selected':'')+'>'+esc(c.name)+'</option>').join('')+'</select>':'');
+ const connected=room?.ready;
+ const lobby=room?'<section class="card room-card"><div class="eyebrow">'+(room.host?'Your private room':'Joining private room')+'</div><div class="room-code">'+esc(room.code)+'</div><p>'+esc(roomStatus)+'</p><div class="actions">'+(room.host?btn('Copy room code','room-copy','secondary'):'')+(room.host&&connected?btn('▶ Start match','room-start'):'')+btn('Leave room','room-leave','secondary')+'</div>'+(connected?'<div class="line"><strong>'+esc(room.team.name)+'</strong><span>VS</span><strong>'+esc(room.remoteTeam.name)+'</strong></div>':'')+'</section>':'<div class="two"><section class="card room-card"><h2>Create a room</h2><p>Host a private 11v11 match. Share the room code with your friend.</p>'+btn('Create room','room-create')+'</section><section class="card room-card"><h2>Join a friend</h2><label for="room-code" class="eyebrow">Room code</label><input id="room-code" placeholder="ABCDEFGH" maxlength="8" autocomplete="off" autocapitalize="characters" value="'+esc(roomJoin)+'">'+btn('Join room','room-join')+'</section></div>';
+ app.innerHTML=modeShell('Online rooms','<section class="card online-team"><div>'+crest(c,'big')+'<div><h2>'+esc(c.name)+'</h2><small>'+Math.round(teamPower(c))+' OVR · '+c.formation+'</small></div></div><div class="online-pickers">'+selectionHtml+'</div></section>'+(roomStatus&&!room?'<div class="notice">'+esc(roomStatus)+'</div>':'')+lobby+'<section class="card"><h3>How to play</h3><p>Choose a team, create or join a room, then play head-to-head using the same controls as career mode. Dream Squad earns progression for completed matches. Keep both tabs open; a peer-to-peer link requires compatible networks. Casual rooms are not ranked.</p></section>');
+ document.querySelector('#online-team').onchange=e=>{roomTeam=e.target.value;renderOnline()};
+ const clubSelect=document.querySelector('#online-club');if(clubSelect)clubSelect.onchange=e=>{selection=e.target.value;renderOnline()};
+ const input=document.querySelector('#room-code');if(input){input.oninput=()=>{roomJoin=cleanCode(input.value);input.value=roomJoin};input.onkeydown=e=>{if(e.key==='Enter')handleRoom('room-join')}}
+}
+function handleRoom(a){
+ if(a==='room-leave'){closeRoom();roomStatus='Room closed.';return renderOnline()}
+ if(a==='room-copy'){navigator.clipboard?.writeText(room.code).then(()=>{roomStatus='Code copied. Share it with a friend.';renderOnline()}).catch(()=>{roomStatus='Select and copy the room code above.';renderOnline()});return}
+ if(a==='room-start'){room?.start();return}
+ if(a!=='room-create'&&a!=='room-join')return;
+ if(room)return;
+ const host=a==='room-create',code=host?roomCode():roomJoin;
+ if(code.length!==8){roomStatus='Enter the full 8-character room code.';return renderOnline()}
+ onlineDream=roomTeam==='dream';roomStatus=host?'Opening room…':'Finding room…';
+ room=new Room({host,code,team:safeTeam(chosenTeam(),host?'online-home':'online-away'),
+ onStatus:s=>{roomStatus=s;if(!match)renderOnline()},
+ onReady:()=>{roomStatus=host?'Opponent connected. Start when ready.':'Opponent connected. Waiting for host.';renderOnline()},
+ onStart:()=>{const h=host?room.team:room.remoteTeam,a=host?room.remoteTeam:room.team;launchMatch(h,a,host?h.id:a.id,'online')},
+ onData:msg=>{
+  if(!match||matchKind!=='online')return;
+  if(host){if(msg.type==='input')remoteInputAt=performance.now();applyInput(match,msg,performance.now())}
+  else if(msg.type==='state'){if(applySnapshot(match,msg)){onlineLast=performance.now();if(match.ended){completeMatch(match.score);overlay()}}}
+ },
+ onClose:msg=>{if(match?.ended){roomStatus=msg;return}leaveOnline(msg)}
+ });
+ renderOnline();room.open();
+}
+function leaveOnline(message){cancelAnimationFrame(raf);match=null;closeRoom();matchKind='career';mode='online';roomStatus=message;renderOnline()}
+function sendAction(key){if(!match)return;if(matchKind==='online'&&!room?.host){if(!['shift','w','a','s','d','arrowup','arrowdown','arrowleft','arrowright'].includes(key))room?.send({type:'action',key})}else match.action(key)}
+function sendSpace(){if(matchKind==='online'&&!room?.host)room?.send({type:'space'});else match.space(performance.now())}
+function sendPointer(start,end,radius){if(matchKind==='online'&&!room?.host)room?.send({type:'pointer',start,end,radius});else match.pointerAction(start,end,radius)}
 if(state)tierView=readClub().tier;render();
+
