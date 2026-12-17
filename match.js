@@ -115,7 +115,8 @@ export class SoccerMatch{
   return candidates.map(q=>{let dd=dist(p,q),v=vec(q.x-p.x,q.y-p.y),op=this.nearest(1-p.side,q,false),open=dist(op,q),forward=(q.x-p.x)*d;
   return {q,s:(v.x*aim.x+v.y*aim.y)*(human?130:55)+Math.min(open,185)*.90-Math.abs(dd-(through?310:220))*.21+(forward>0?16:0)-(dd<42?70:0)-(dd>700?120:0)};}).sort((a,b)=>b.s-a.s)[0]?.q;
  }
- kick(p,x,y,speed,kind,target=null){let b=this.ball;let v=vec(x-b.x,y-b.y);b.owner=null;b.x=p.x+v.x*13;b.y=p.y+v.y*13;b.vx=v.x*speed;b.vy=v.y*speed;b.lock=.21;b.last=p.side;b.target=target;b.kind=kind;p.think=.5;p.anim=.25;}
+ kick(p,x,y,speed,kind,target=null){let b=this.ball;let v=vec(x-b.x,y-b.y);b.owner=null;b.x=p.x+v.x*13;b.y=p.y+v.y*13;b.vx=v.x*speed;b.vy=v.y*speed;b.lock=.21;b.passer=kind==='pass'?p:null;
+  if(b.passer){b.x=p.x;b.y=p.y;}b.last=p.side;b.target=target;b.kind=kind;p.think=.5;p.anim=.25;}
  pass(p,human=false,through=false,selected=null){
   if(this.ball.owner!==p)return;
   let q=selected||this.choosePass(p,human,through);if(!q||q.side!==p.side||q===p)return;
@@ -178,6 +179,34 @@ export class SoccerMatch{
  }
  setPiece(side,x,y,msg){this.ball.owner=null;this.ball.vx=this.ball.vy=0;this.ball.x=x;this.ball.y=y;this.userPassTarget=null;this.spacePress=null;this.restart={side,x,y,time:1.1};this.eventMsg(msg)}
  goal(side){this.score[side]++;this.eventMsg('GOAL! '+this.clubs[side].name);this.userPassTarget=null;this.spacePress=null;this.restart={kick:1-side,time:2.0};this.ball.owner=null;this.ball.vx=this.ball.vy=0;}
+ // Sweep the pass against moving players, in order of first contact.
+ passContact(ox,oy){
+  const b=this.ball,dx=b.x-ox,dy=b.y-oy;
+  let first=null,limit=1;
+  if(dx)limit=Math.min(limit,((dx>0?R:L)-ox)/dx);
+  if(dy)limit=Math.min(limit,((dy>0?B:T)-oy)/dy);
+  for(const p of this.players){
+   if(p===b.passer&&b.lock>0)continue;
+   const x=ox-p.prevX,y=oy-p.prevY;
+   const vx=dx-(p.x-p.prevX),vy=dy-(p.y-p.prevY);
+   const radius=p.slot==='GK'?17:p===b.target?(p.side===this.user?24:18):16;
+   const a=vx*vx+vy*vy,d=x*vx+y*vy,c=x*x+y*y-radius*radius;
+   let t=0;
+   if(c>0){
+    const disc=d*d-a*c;
+    if(!a||d>=0||disc<0)continue;
+    t=(-d-Math.sqrt(disc))/a;
+   }
+   if(t>limit||(first&&t===limit&&first.side!==b.last))continue;
+   first=p;limit=t;
+  }
+  if(!first)return false;
+  if(first.side===b.last)this.stats[first.side].completed++;
+  else this.eventMsg('Intercepted by '+first.name.split(' ').at(-1));
+  b.x=first.x;b.y=first.y;
+  this.give(first,.35);
+  return true;
+ }
  step(dt){
   if(this.paused||this.ended)return;dt=Math.min(dt,.05);this.flash=Math.max(0,this.flash-dt);this.tick+=dt;
   if(this.restart){this.restart.time-=dt;if(this.restart.time<=0){let r=this.restart;this.restart=null;if(r.kick!==undefined)this.kickoff(r.kick);else{let p=this.nearest(r.side,r,false);p.x=clamp(r.x,L+10,R-10);p.y=clamp(r.y,T+10,B-10);this.ball.x=p.x;this.ball.y=p.y;this.give(p,.65);}}return}
@@ -185,9 +214,11 @@ export class SoccerMatch{
   if(this.elapsed>=this.seconds/2&&this.half===1){this.half=2;this.paused=true;this.kickoff(1);this.eventMsg('Half time');return}
   if(this.elapsed>=this.seconds){this.elapsed=this.seconds;this.ended=true;this.eventMsg('Full time');this.onEnd([...this.score],this.stats);return}
   this.switchTime=Math.max(0,this.switchTime-dt);if(this.ball.owner?.side===this.user)this.active=this.ball.owner;else if(this.userPassTarget&&!this.ball.owner)this.active=this.userPassTarget;else if(this.switchTime<=0&&(!this.active||dist(this.active,this.ball)>dist(this.nearest(this.user,this.ball),this.ball)+55))this.active=this.nearest(this.user,this.ball);
+  for(const p of this.players){p.prevX=p.x;p.prevY=p.y}
   let current=this.current();for(const p of this.players){p.think=Math.max(0,p.think-dt);p.shield=Math.max(0,p.shield-dt);p.anim=Math.max(0,p.anim-dt);if(p===current){let m=this.movement();if(!m.x&&!m.y&&!this.ball.owner&&this.userPassTarget===p){let b=this.ball;this.move(p,b.x+b.vx*.09-p.x,b.y+b.vy*.09-p.y,dt,true)}else this.move(p,m.x*100,m.y*100,dt,this.input.has('shift'));}else this.ai(p,dt)}
   let b=this.ball;if(b.owner){let p=b.owner;b.x=p.x+p.face*(12+Math.sin(p.phase||0)*2);b.y=p.y+5;this.stats[p.side].possession+=dt;return}
   b.lock=Math.max(0,b.lock-dt);let ox=b.x,oy=b.y;b.x+=b.vx*dt;b.y+=b.vy*dt;let drag=Math.pow(b.kind==='shot'?.87:b.kind==='pass'?.70:.42,dt);b.vx*=drag;b.vy*=drag;
+  if(b.kind==='pass'&&this.passContact(ox,oy))return;
   if(b.x<L||b.x>R){let line=b.x<L?L:R,yy=oy+(b.y-oy)*(line-ox)/(b.x-ox||1);let attack=this.dir(0)>0?(line===R?0:1):(line===R?1:0);
    if(Math.abs(yy-CY)<GOAL){this.goal(attack);return}
    if(b.last===attack){let def=1-attack;this.setPiece(def,line+this.dir(def)*30,CY,'Goal kick · '+this.clubs[def].short)}
@@ -195,9 +226,9 @@ export class SoccerMatch{
   }
   if(b.y<T||b.y>B){this.setPiece(1-(b.last??0),clamp(b.x,L+15,R-15),clamp(b.y,T+7,B-7),'Throw-in · '+this.clubs[1-(b.last??0)].short);return}
   if(b.lock<=0){
-   let touch=this.players.filter(p=>{let radius=p.slot==='GK'?17:b.target===p?(p.side===this.user?24:18):b.kind==='shot'?8:p.side===this.user?15:10;let dx=b.x-ox,dy=b.y-oy,t=clamp(((p.x-ox)*dx+(p.y-oy)*dy)/(dx*dx+dy*dy||1),0,1);return Math.hypot(p.x-ox-dx*t,p.y-oy-dy*t)<radius}).sort((a,c)=>dist(a,b)-dist(c,b))[0];
+   let touch=b.kind==='pass'?null:this.players.filter(p=>{let radius=p.slot==='GK'?17:b.target===p?(p.side===this.user?24:18):b.kind==='shot'?8:p.side===this.user?15:10;let dx=b.x-ox,dy=b.y-oy,t=clamp(((p.x-ox)*dx+(p.y-oy)*dy)/(dx*dx+dy*dy||1),0,1);return Math.hypot(p.x-ox-dx*t,p.y-oy-dy*t)<radius}).sort((a,c)=>dist(a,b)-dist(c,b))[0];
    if(touch){
-    if(b.kind==='pass'&&touch.side===b.last)this.stats[touch.side].completed++;
+
     if(touch.slot==='GK'&&b.kind==='shot'&&touch.side!==b.last){this.stats[touch.side].saves++;this.eventMsg('Saved by '+touch.name.split(' ').at(-1));}
     this.give(touch,.35);return}
    if(Math.hypot(b.vx,b.vy)<16){b.vx=b.vy=0;let p=this.players.slice().sort((a,c)=>dist(a,b)-dist(c,b))[0];if(dist(p,b)<27)this.give(p)}
