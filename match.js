@@ -66,7 +66,7 @@ export class SoccerMatch{
   let b=this.ball;
   if(b.last!=null&&b.last!==p.side)shield=Math.max(shield,1.15);
   else shield=Math.max(shield,.48);
-  b.owner=p;b.vx=b.vy=0;b.target=null;b.kind='';b.last=p.side;b.lock=0;this.userPassTarget=null;p.shield=shield;p.think=p.side===this.user?.08:.65;if(p.side===this.user)this.active=p}
+  b.owner=p;b.vx=b.vy=0;b.target=null;b.kind='';b.last=p.side;b.lock=0;this.userPassTarget=null;p.shield=shield;p.think=p.side===this.user?.08:.16;if(p.side===this.user)this.active=p}
  current(){return this.ball.owner?.side===this.user?this.ball.owner:this.active}
  switch(){let now=this.current(),list=this.ownPlayers(this.user).filter(p=>p.slot!=='GK').sort((a,b)=>dist(a,this.ball)-dist(b,this.ball));this.userPassTarget=null;this.active=list.find(p=>p!==now)||list[0];this.switchTime=2}
  action(key){
@@ -126,7 +126,7 @@ export class SoccerMatch{
    const x=r.x-p.x,y=r.y-p.y,t=x*v.x+y*v.y;
    return t>0&&t<dd&&Math.abs(x*v.y-y*v.x)<22+Math.min(23,t*.08);
   });
-  return {q,s:(blocked?-180:0)+(human?0:clamp(forward,-250,350)*.34)+(v.x*aim.x+v.y*aim.y)*(human?130:55)+Math.min(open,185)*.90-Math.abs(dd-(through?310:220))*.21+(forward>0?16:0)-(dd<42?70:0)-(dd>700?120:0)};}).sort((a,b)=>b.s-a.s)[0]?.q;
+  return {q,s:(blocked?-400:0)+(human?0:clamp(forward,-250,450)*.67-Math.abs(q.y-CY)*.31-Math.max(0,dd-350)*.5)+(v.x*aim.x+v.y*aim.y)*(human?130:55)+Math.min(open,185)*.90-Math.abs(dd-(through?310:220))*.21+(forward>0?16:0)-(dd<42?70:0)-(dd>700?120:0)};}).sort((a,b)=>b.s-a.s)[0]?.q;
  }
  kick(p,x,y,speed,kind,target=null){let b=this.ball;
   b.delivery=this.piece?.type;this.piece=null;b.over=false;
@@ -176,10 +176,16 @@ export class SoccerMatch{
   let gx=this.goalX(p.side),d=Math.abs(gx-p.x),m=this.movement();
   let aimY=selectedY!==null?clamp(selectedY,CY-GOAL+8,CY+GOAL-8):CY+(human&&m.y?m.y*(GOAL-16):(this.random()-.5)*(GOAL*1.6));
   const miss=timing?.miss??0;
+  if(!human){
+   const keeper=this.ownPlayers(1-p.side)[0];
+   const far=Math.abs(keeper.y-CY)<8?(this.random()<.5?-1:1):keeper.y>CY?-1:1;
+   const corner=CY+far*(GOAL-16-this.random()*12);
+   aimY=corner+(corner-p.y)*35/Math.max(70,d);
+  }
   const spread=((100-shooting)*.95+d*.045+Math.max(0,d-560)*.25)*(human?.48:1);
   aimY+=(this.random()-.5)*spread;
   if(miss)aimY+=(this.random()<.5?-1:1)*miss*(95+this.random()*100);
-  const power=(660+(shooting-72)*5)*(human?1.15-.48*miss:1);
+  const power=(660+(shooting-72)*5)*(human?1.15-.48*miss:1.12);
   this.kick(p,gx+this.dir(p.side)*35,aimY,power,'shot');this.stats[p.side].shots++;
   this.eventMsg(timing?timing.label+' · '+p.name.split(' ').at(-1):p.name.split(' ').at(-1)+' shoots!');
  }
@@ -189,17 +195,17 @@ export class SoccerMatch{
   const d=dist(p,o);
   if(human){
    if(d>80)return;
-   if(o.shield>0||d>54||p.challenge>0){
+   if(o.shield>0||d>47||p.challenge>0){
     this.buffer={p,o,until:this.tick+.34};
     return;
    }
    this.buffer=null;
    const v=vec(o.x-p.x,o.y-p.y),step=clamp(d-16,0,19);
    p.x+=v.x*step;p.y+=v.y*step;
-  }else if(d>30||o.shield>0||p.think>.02||p.challenge>0)return;
-  p.challenge=human?.30:.73;p.think=p.challenge;p.anim=.25;
+  }else if(d>(p.side===this.user?30:38)||o.shield>0||p.think>.02||p.challenge>0)return;
+  p.challenge=human?.43:p.side===this.user?.73:.48;p.think=p.challenge;p.anim=.25;
   const edge=skill(p,'def')-o.ovr;
-  const chance=human?clamp(.93+edge*.006+(d<32?.07:0),.72,1):clamp(.44+edge*.014,.19,.8);
+  const chance=human?clamp(.84+edge*.008+(d<32?.10:0),.64,.98):clamp((p.side===this.user?.44:.66)+edge*.012,.22,.95);
   if(this.random()<chance){
    this.give(p,human?.9:.45);this.stats[p.side].tackles++;
    if(human)this.eventMsg('Clean tackle!');
@@ -210,7 +216,7 @@ export class SoccerMatch{
   }
  }
  move(p,x,y,dt,sprint=false){
-  let d=Math.hypot(x,y),v=vec(x,y),speed=1.10*(86+(skill(p,"pace")-72)*.88)*(p.side===this.user?1.12:.86)*(p.slot==='GK'?.78:1)*(this.ball.owner===p?.93:1)*(sprint?(p.side===this.user?1.30:1.27):1)*(.78+p.energy*.0022);
+  let d=Math.hypot(x,y),v=vec(x,y),speed=1.10*(86+(skill(p,"pace")-72)*.88)*1.12*(p.slot==='GK'?.78:1)*(this.ball.owner===p?.93:1)*(sprint?1.30:1)*(.78+p.energy*.0022);
   if(d<3){p.vx=p.vy=0;p.energy=clamp(p.energy+3*dt,22,100);return}
   p.phase=(p.phase||0)+speed*dt*.155;
   p.vx=v.x*speed;p.vy=v.y*speed;p.x=clamp(p.x+p.vx*dt,L+6,R-6);p.y=clamp(p.y+p.vy*dt,T+6,B-6);if(Math.abs(v.x)>.1)p.face=v.x>0?1:-1;
@@ -247,7 +253,7 @@ export class SoccerMatch{
   for(const p of team){p.job='shape';p.mark=null}
   if(!own||!b.owner&&!b.target){
    available[0].job='press';
-   if(!own&&(box||high||dist(available[0],b)>160)){
+   if(!own&&(box||high||(side!==this.user&&z<1900)||dist(available[0],b)>160)){
     const cover=available.slice(1).sort((p,q)=>Math.hypot(depth(p)-z+95,p.y-CY-wing*.68)-Math.hypot(depth(q)-z+95,q.y-CY-wing*.68))[0];
     cover.job='cover';
    }
@@ -325,14 +331,29 @@ export class SoccerMatch{
   }
   if(has){
    let gx=this.goalX(p.side),op=this.nearest(1-p.side,p),close=dist(p,op),goalDist=Math.abs(gx-p.x);
-   if(p.think<=0){if(goalDist<375&&Math.abs(p.y-CY)<210&&(close<120||goalDist<120||this.random()<.012)){this.shoot(p);return}
-    if((close<75&&this.random()<.17)||this.random()<.0012){this.pass(p);return}}
-   this.move(p,d*120+(close<35?(p.x-op.x)*1.5:0),(CY-p.y)*.4+(close<45?(p.y-op.y)*2:0),dt,close<60);return;
+   const offset=Math.abs(p.y-CY);
+   if(p.think<=0){
+    if(goalDist<510&&offset<315&&(close<150||goalDist<475||p.slot==='ST')){
+     this.shoot(p);return;
+    }
+    const q=this.choosePass(p,false);
+    if(q&&p.shield<.36){
+     const gain=(q.x-p.x)*d,space=dist(q,this.nearest(1-p.side,q));
+     const urgent=close<90&&p.shield<.32&&gain>-65&&dist(p,q)<420;
+     if((urgent||gain>115&&space>75&&dist(p,q)<510||offset>220&&goalDist<280&&Math.abs(q.y-CY)<140)&&space>38){
+      this.pass(p,false,false,q);return;
+     }
+    }
+    p.think=.11;
+   }
+   const ahead=(op.x-p.x)*d;
+   const evade=ahead>-8&&close<155&&goalDist>210?(p.y>=op.y?1:-1)*Math.min(100,155-close):0;
+   this.move(p,d*(goalDist<150&&offset>150?12:120),clamp((CY-p.y)*.54,-125,125)+evade,dt,close<270||goalDist<550);return;
   }
   if(!b.owner&&b.target===p){this.move(p,b.x+b.vx*.10-p.x,b.y+b.vy*.10-p.y,dt,true);return}
   const carrier=b.owner||b,range=dist(p,carrier);
   const danger=Math.abs(b.x-this.goalX(1-p.side))<390;
-  if(opp&&range<30&&carrier.shield<=0){
+  if(opp&&range<(p.side===this.user?30:38)&&carrier.shield<=0){
    this.tackle(p);if(b.owner===p)return;
   }
   if(!has&&(opp||!b.owner)&&(p.job==='press'||(opp&&range<46))){
@@ -343,7 +364,12 @@ export class SoccerMatch{
    return;
   }
   let tx=p.tx,ty=p.ty;
-  if(p.job==='cover'){
+  if(p.job==='cover'&&opp&&p.side!==this.user&&range<310&&!danger){
+   const outlet=this.ownPlayers(1-p.side).filter(q=>q!==carrier&&q.slot!=='GK').sort((a,c)=>dist(a,p)-dist(c,p))[0];
+   const mix=range<110?.12:.38;
+   tx=carrier.x+(outlet.x-carrier.x)*mix-d*30;
+   ty=carrier.y+(outlet.y-carrier.y)*mix;
+  }else if(p.job==='cover'){
    tx=b.x-d*(danger?65:125);
    ty=CY+(b.y-CY)*(danger?.69:.8);
    if(opp&&range<95&&danger){tx=carrier.x-d*14;ty=carrier.y}
@@ -473,7 +499,7 @@ export class SoccerMatch{
   if(pending){
    const {p,o,until}=pending;
    if(this.tick>until||this.current()!==p||this.ball.owner!==o)this.buffer=null;
-   else if(o.shield<=0&&!(p.challenge>0)&&dist(p,o)<=54)this.tackle(p,true);
+   else if(o.shield<=0&&!(p.challenge>0)&&dist(p,o)<=47)this.tackle(p,true);
   }
   for(const p of this.players){p.challenge=Math.max(0,(p.challenge||0)-dt);p.dive=Math.max(0,(p.dive||0)-dt);p.prevX=p.x;p.prevY=p.y}
   let current=this.current();for(const p of this.players){p.think=Math.max(0,p.think-dt);p.shield=Math.max(0,p.shield-dt);p.anim=Math.max(0,p.anim-dt);if(this.restart)return;if(p===current){let m=this.movement();if(!m.x&&!m.y&&this.ball.owner&&this.ball.owner.side!==this.user)this.ai(p,dt);else if(!m.x&&!m.y&&!this.ball.owner&&this.userPassTarget===p){let b=this.ball;this.move(p,b.x+b.vx*.09-p.x,b.y+b.vy*.09-p.y,dt,true)}else this.move(p,m.x*100,m.y*100,dt,this.input.has('shift'));}else this.ai(p,dt)}
