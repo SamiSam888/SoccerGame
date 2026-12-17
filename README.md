@@ -1,0 +1,35 @@
+# Touchline — American Soccer Career
+
+A standalone, original browser football game with real-time 11v11 matches and a multi-season career. Play as any of 67 clubs: all 30 MLS clubs and 17 USL League One clubs from the 2026 season, plus 20 selected USL League Two clubs.
+
+## Run
+Serve this folder over HTTP (no build step or npm install required):
+```sh
+npm start
+```
+Open http://localhost:8000. Alternatively publish the repository root with GitHub Pages. Progress saves automatically in browser local storage.
+
+## Controls
+- WASD or arrows: move
+- Shift or space: sprint
+- X: pass (on attack), tackle (on defense)
+- C: shoot (on attack), tackle (on defense)
+- Z: through pass
+- Q: switch player
+- Esc or P: pause
+- Touch controls are available on mobile devices.
+
+Matches last three real minutes, with halftime, side changes, goals, keeper saves, corners, throw-ins and goal kicks. Build your starting XI, choose four formations and three team strategies, sign or sell players, and play or simulate every round. At season end, three clubs move each way between adjacent divisions. Teams play home and away in a single table per tier. Generated player names, ratings, wages (informational only), club colors, crests, budgets, fixtures, and the promotion system are fictional game data. The game is not affiliated with MLS, USL, or any clubs.
+
+## Verification
+```sh
+npm test
+```
+Tests cover league counts, unique starting lineups, round-robin scheduling, complete seasons and promotion, financial transfers, points, match actions, goals, halftime and fulltime.
+
+## Club-name reference
+- https://www.mlssoccer.com/about/competition-guidelines
+- https://www.uslsoccer.com/news_article/show/1351434-usl-league-one-announces-competition-format-for-2026-season
+- https://www.uslleaguetwo.com/news_article/show/1354187
+
+The USL League Two lineup is a playable selection, not the entire real-world 158-club field. All real-world team names are used for identification only. The simulation is deliberately arcade-oriented rather than a complete reproduction of the Laws of the Game (no offsides, cards, penalty kicks, or substitutions during a match).
