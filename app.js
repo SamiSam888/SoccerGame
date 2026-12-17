@@ -1,5 +1,5 @@
 import {TIERS,FORMATIONS,role,clubs,newCareer,club,table,lineup,teamPower,fixtures,nextFixture,maxWeeks,advance,rollover,sign,sell,funding,academyPlayers,promote,reprice} from './league.js?v=9';
-import {SoccerMatch,renderMatch} from './match.js?v=10';
+import {SoccerMatch,renderMatch} from './match.js?v=11';
 const app=document.querySelector('#app'),KEY='touchline-career-v1';
 let state=null,page='overview',tierView=0,setupTier=0,selection='0-24',query='',match=null,raf=0,chosenSlot=null,notice='',matchSaved=false;
 try{let s=JSON.parse(localStorage.getItem(KEY));if(s?.version===1&&s.teams?.length&&s.calendar?.length)state=s}catch{}
@@ -114,7 +114,7 @@ function startMatch(){
   document.querySelector('#needle').style.left=shot.progress*100+'%';
  }
  document.querySelector('[data-key="shoot"]').textContent=shot?'Finish!':'Shoot';
- document.querySelector('#score').textContent=m.score.join(' : ');document.querySelector('#clock').textContent=String(m.minute).padStart(2,'0')+':00 · '+(m.half===1?'1ST':'2ND')+' · WIN '+m.odds()[m.user*2]+'%';let p=m.current(),e=document.querySelector('#event');e.hidden=!!shot||m.flash<=0;e.textContent=m.event;document.querySelector('#active-name').textContent=p?.name||'';document.querySelector('#active-pos').textContent=p?p.slot+' · '+p.ovr+' OVR':'';document.querySelector('#energy').style.width=(p?.energy||0)+'%';document.querySelector('#possession').textContent=m.ball.owner?.side===m.user?(m.ball.owner.shield>0?'BALL CONTROL':'IN POSSESSION'):m.ball.owner?'DEFENDING':'LOOSE BALL';
+ document.querySelector('#score').textContent=m.score.join(' : ');document.querySelector('#clock').textContent=String(m.minute).padStart(2,'0')+':00 · '+(m.half===1?'1ST':'2ND')+' · WIN '+m.odds()[m.user*2]+'%';let p=m.current(),e=document.querySelector('#event');e.hidden=!!shot||m.flash<=0;e.textContent=m.event;document.querySelector('#active-name').textContent=p?.name||'';document.querySelector('#active-pos').textContent=p?p.slot+' · '+p.ovr+' OVR':'';document.querySelector('#energy').style.width=(p?.energy||0)+'%';document.querySelector('#possession').textContent=m.piece?m.piece.type.toUpperCase():m.ball.owner?.side===m.user?(m.ball.owner.shield>0?'PROTECTED':'IN POSSESSION'):m.ball.owner?'DEFENDING':'LOOSE BALL';
  if(m.paused&&!document.querySelector('.match-overlay'))overlay();if(!m.ended)raf=requestAnimationFrame(frame)}
  raf=requestAnimationFrame(frame);
 }
@@ -129,7 +129,7 @@ function teamSheet(m){
 }
 function overlay(mode=''){let el=document.querySelector('#overlay');if(!el||!match)return;let m=match;if(!m.paused&&!m.ended){el.innerHTML='';return}let final=m.ended,half=m.half===2&&m.minute===45;
  let total=m.stats[0].possession+m.stats[1].possession||1;
- let stats=mode!=='exit'?'<div class="match-result-stats">'+[['Shots',m.stats[0].shots,m.stats[1].shots],['Saves',m.stats[0].saves,m.stats[1].saves],['Completed',m.stats[0].completed,m.stats[1].completed],['Passes',m.stats[0].passes,m.stats[1].passes],['Possession',Math.round(m.stats[0].possession/total*100)+'%',Math.round(m.stats[1].possession/total*100)+'%'],['Tackles',m.stats[0].tackles,m.stats[1].tackles]].map(([l,h,a])=>'<strong>'+h+'</strong><span>'+l+'</span><strong>'+a+'</strong>').join('')+'</div>':'';
+ let stats=mode!=='exit'?'<div class="match-result-stats">'+[['Shots',m.stats[0].shots,m.stats[1].shots],['Saves',m.stats[0].saves,m.stats[1].saves],['Completed',m.stats[0].completed,m.stats[1].completed],['Passes',m.stats[0].passes,m.stats[1].passes],['Possession',Math.round(m.stats[0].possession/total*100)+'%',Math.round(m.stats[1].possession/total*100)+'%'],['Fouls',m.stats[0].fouls,m.stats[1].fouls],['Corners',m.stats[0].corners,m.stats[1].corners],['Throw-ins',m.stats[0].throws,m.stats[1].throws],['Tackles',m.stats[0].tackles,m.stats[1].tackles]].map(([l,h,a])=>'<strong>'+h+'</strong><span>'+l+'</span><strong>'+a+'</strong>').join('')+'</div>':'';
  el.innerHTML='<div class="match-overlay" style="grid-template-rows:minmax(0,1fr);overflow:auto"><div class="modal" style="max-height:100%;overflow:auto"><div class="eyebrow">'+(final?'Match complete':mode==='exit'?'Leave match?':half?'Half time':'Match paused')+'</div><div class="score-large">'+m.score.join(' — ')+'</div><p>'+esc(m.clubs[0].name)+' vs '+esc(m.clubs[1].name)+'</p>'+stats+(mode==='exit'?'':teamSheet(m))+(mode==='exit'?'<p>Leaving now will discard the match. Your career will remain at the previous matchday.</p>':'')+'<div class="actions">'+(final?btn('Return to club','continue-match'):mode==='exit'?btn('Resume','resume')+btn('Discard match','abandon','danger'):btn(half?'Start second half':'Resume match','resume'))+'</div></div></div>';
 }
 function togglePause(){if(!match||match.ended)return;match.paused=!match.paused;match.input.clear();match.spacePress=null;match.aim=null;overlay()}
