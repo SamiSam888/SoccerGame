@@ -80,10 +80,25 @@ export const FORMATIONS={
 };
 export const role=p=>p==='GK'?'GK':/^[LR]B$|^CB$/.test(p)?'DEF':/^[LR]W$|^ST$/.test(p)?'FWD':'MID';
 const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
+// Fees in thousands of dollars. Interpolate between rating milestones.
+const prices=[[43,85],[55,520],[60,850],[65,1400],[70,2500],[75,5500],[79,12000],[80,18000],[85,45000],[90,100000],[95,180000]];
+export function transferFee(ovr){
+ for(let i=1;i<prices.length;i++){
+  const [lo,a]=prices[i-1],[hi,b]=prices[i];
+  if(ovr<=hi)return Math.round(a+(b-a)*Math.max(0,ovr-lo)/(hi-lo));
+ }
+ return prices.at(-1)[1];
+}
+export function reprice(s){
+ for(const list of [s.market,s.youth||[],...s.teams.map(c=>c.squad)])
+  for(const p of list)p.fee=transferFee(p.ovr);
+}
 export function makePlayer(id,pos,base,random){
  let o=clamp(Math.floor(base+random()*15-7),43,91);
  let mod=()=>clamp(Math.round(o+random()*14-7),35,96);
- return {id,name:first[Math.floor(random()*first.length)]+' '+last[Math.floor(random()*last.length)],pos,age:18+Math.floor(random()*16),ovr:o,pace:mod(),pass:mod(),shot:mod(),def:mod(),stamina:mod(),fee:Math.round((o-35)**2*1.2+random()*160),wage:Math.round((o-35)*.44),number:1+Math.floor(random()*95)};
+ // Keep seeded names and shirt numbers stable after removing the random fee roll.
+ const shirtNumber=()=>{random();return 1+Math.floor(random()*95)};
+ return {id,name:first[Math.floor(random()*first.length)]+' '+last[Math.floor(random()*last.length)],pos,age:18+Math.floor(random()*16),ovr:o,pace:mod(),pass:mod(),shot:mod(),def:mod(),stamina:mod(),fee:transferFee(o),wage:Math.round((o-35)*.44),number:shirtNumber()};
 }
 export function clubs(){
  const random=rng(203126);
@@ -159,11 +174,13 @@ export function rollover(s){
  const leaving=s.youth.filter(p=>++p.age>18);
  if(leaving.length)s.news.unshift('Aged out of the academy · '+leaving.map(p=>p.name).join(', '));
  s.youth=s.youth.filter(p=>p.age<=18);
- s.season++;beginSeason(s);intake(s,Math.min(4,12-s.youth.length));return true;
+ reprice(s);s.season++;beginSeason(s);intake(s,Math.min(4,12-s.youth.length));return true;
 }
 export function makeMarket(s){
  let r=rng(s.season*1000+s.week+club(s).budget),base=72-club(s).tier*8;
- return ['GK','CB','LB','RB','DM','CM','AM','LW','RW','ST','ST','CB'].map((p,i)=>makePlayer('m'+s.season+'-'+s.week+'-'+i,p,base,r));
+ const premium=rng(Math.imul(s.week+31*s.season,2654435761)+club(s).budget)()<[.65,.23,.08][club(s).tier]?Math.floor(r()*12):-1;
+ const starBase=r()<.1?85:81;
+ return ['GK','CB','LB','RB','DM','CM','AM','LW','RW','ST','ST','CB'].map((p,i)=>makePlayer('m'+s.season+'-'+s.week+'-'+i,p,i===premium?starBase:base,r));
 }
 export function sign(s,id){
  let c=club(s),p=s.market.find(p=>p.id===id);if(!p||c.budget<p.fee||c.squad.length>=32)return false;
@@ -203,7 +220,7 @@ function develop(p,n){
  if(!gain)return;
  p.ovr+=gain;
  for(const k of ['pace','pass','shot','def','stamina'])p[k]=Math.min(99,p[k]+gain);
- p.fee=Math.round((p.ovr-35)**2*1.2);
+ p.fee=transferFee(p.ovr);
  p.wage=Math.round((p.ovr-35)*.44);
 }
 export function promote(s,id){
