@@ -1,5 +1,5 @@
 import {TIERS,FORMATIONS,role,clubs,newCareer,club,table,lineup,teamPower,fixtures,nextFixture,maxWeeks,advance,rollover,sign,sell,funding,academyPlayers,promote,reprice} from './league.js?v=9';
-import {SoccerMatch,renderMatch} from './match.js?v=8';
+import {SoccerMatch,renderMatch} from './match.js?v=10';
 const app=document.querySelector('#app'),KEY='touchline-career-v1';
 let state=null,page='overview',tierView=0,setupTier=0,selection='0-24',query='',match=null,raf=0,chosenSlot=null,notice='',matchSaved=false;
 try{let s=JSON.parse(localStorage.getItem(KEY));if(s?.version===1&&s.teams?.length&&s.calendar?.length)state=s}catch{}
