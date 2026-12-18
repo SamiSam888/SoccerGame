@@ -56,7 +56,7 @@ test('Easy has a larger real reception zone and less generous CPU interceptions'
 });
 test('shot timing on Easy has a visibly wider target and lasts longer',()=>{
  for(const difficulty of ['Easy','Medium','Hard']){
-  const m=make(difficulty),p=m.current();m.shoot(p,true);
+  const m=make(difficulty),p=m.current();p.x=m.goalX(0)-230;p.y=PITCH.cy;m.syncBall(p);m.shoot(p,true);
   assert(m.meter.width>=DIFFICULTIES[difficulty].shotWidth);
   m.step(.05);
   assert(Math.abs(m.meter.progress-.05/DIFFICULTIES[difficulty].shotTime)<1e-6);

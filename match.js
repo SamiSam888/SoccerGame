@@ -6,9 +6,24 @@ export const PITCH=Object.freeze({width:W,height:H,left:L,right:R,top:T,bottom:B
 export const DOUBLE_TAP_MS=245;
 export const MATCH_PACE=.84; // player/ball/AI simulation speed; the match clock uses real time
 export const SHOT_TIMING_SECONDS=.94;
+// Pitch units (~23 per metre on a 105 m pitch); no shot can roll forever.
+export const SHOT_DECEL=420;
+export const SHOT_MAX_RANGE=1050;
+const MAX_SHOT_SPEED=Math.sqrt(2*SHOT_DECEL*SHOT_MAX_RANGE);
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 const vec=(x,y)=>{let d=Math.hypot(x,y)||1;return {x:x/d,y:y/d}};
 const skill=(p,key)=>p.ovr*.55+p[key]*.45;
+// The first tap starts charging, the second releases power. The green window
+// is the accurate full-power release; an early tap leaves power on the table.
+export function shotPowerFactor(shot){
+ return .28+.72*clamp(shot.progress/Math.max(.1,shot.center-shot.width),0,1);
+}
+export function shotTimingWidth(shooting,assist,distance){
+ const base=Math.max(assist.shotWidth,clamp(.049+(shooting-70)*.001,.025,.079));
+ return base*clamp(1-Math.max(0,distance-300)/1000,.22,1);
+}
+const shotSpeed=(shooting,assist,cpu,human,header,power=1)=>Math.min(MAX_SHOT_SPEED,
+ (660+(shooting-72)*5)*(human?1.15*assist.userShotPower*power:1.12*cpu.cpuShotPower)*(header?.69:1));
 const formations={
  '4-3-3':[[.05,.5],[.23,.14],[.18,.38],[.18,.62],[.23,.86],[.46,.25],[.36,.5],[.46,.75],[.72,.14],[.8,.5],[.72,.86]],
  '4-4-2':[[.05,.5],[.23,.14],[.18,.38],[.18,.62],[.23,.86],[.48,.12],[.45,.36],[.45,.64],[.48,.88],[.75,.35],[.75,.65]],
@@ -264,6 +279,10 @@ export class SoccerMatch{
   const piece=this.piece?.type;
   b.delivery=piece==='Corner'&&kind==='pass'&&target&&dist(p,target)<235?'Short corner':piece;
   this.piece=null;b.over=false;b.header=false;b.keeperMissed=false;b.kicker=p;p.headerUntil=0;
+  if(kind==='shot'){
+   speed=clamp(speed,0,MAX_SHOT_SPEED);
+   b.decel=SHOT_DECEL;b.roll=speed*speed/(2*SHOT_DECEL);
+  }else if(kind!=='pass'){b.decel=0;b.roll=0}
   let v=kind==='pass'?vec(x-p.x,y-p.y):vec(x-b.x,y-b.y);b.owner=null;b.x=p.x+v.x*13;b.y=p.y+v.y*13;b.vx=v.x*speed;b.vy=v.y*speed;b.lock=.21;b.passer=kind==='pass'?p:null;
   if(b.passer){
    b.x=p.x;b.y=p.y;
@@ -292,7 +311,7 @@ export class SoccerMatch{
   if(!shot||this.ball.owner!==shot.player)return;
   const delta=shot.progress-shot.center;
   const miss=clamp((Math.abs(delta)-shot.width)/.22,0,1);
-  this.shoot(shot.player,true,shot.y,{miss,header:shot.header,label:miss===0?'Perfect':delta<0?'Early':'Late'});
+  this.shoot(shot.player,true,shot.y,{miss,power:shotPowerFactor(shot),header:shot.header,label:miss===0?'Perfect':delta<0?'Early':'Late'});
  }
  shoot(p,human=false,selectedY=null,timing=null){
   if(this.ball.owner!==p)return;
@@ -302,8 +321,11 @@ export class SoccerMatch{
    if(this.meter?.player.side===this.user){this.finishShot();return}
    this.spacePress=null;this.flash=0;p.shield=Math.max(p.shield,assist.shootShield);
    const vertical=this.movement().y;
-   this.meter={player:p,y:selectedY??(CY+(vertical|| (p.y>CY?-1:1))*(GOAL-24)),
-    header,progress:0,center:.54+this.random()*.24,width:Math.max(assist.shotWidth,clamp(.049+(shooting-70)*.001,.025,.079))};
+   const y=clamp(selectedY??(CY+(vertical||(p.y>CY?-1:1))*(GOAL-24)),CY-GOAL+8,CY+GOAL-8);
+   const distance=Math.hypot(this.goalX(p.side)-p.x,y-p.y);
+   const maxSpeed=shotSpeed(shooting,assist,cpu,true,header);
+   this.meter={player:p,y,header,distance,maxRange:maxSpeed*maxSpeed/(2*SHOT_DECEL)+13,
+    progress:0,center:.54+this.random()*.24,width:shotTimingWidth(shooting,assist,distance)};
    return;
   }
   this.userPassTarget=null;
@@ -317,13 +339,18 @@ export class SoccerMatch{
    aimY=corner+(corner-p.y)*35/Math.max(70,d);
   }
   const defender=this.nearest(1-p.side,p),pressure=clamp(1-dist(p,defender)/105,0,1);
-  const spread=((100-shooting)*1.05+d*.07+Math.max(0,d-420)*.30+pressure*75)*(human?.52*assist.userShotSpread:cpu.cpuShotSpread);
+  const distance=Math.hypot(gx-p.x,aimY-p.y);
+  const longRange=clamp((distance-350)/650,0,2);
+  // A small angular error becomes a large aiming error over a long distance.
+  // Even green release isn't an automatic goal from outside the box.
+  const rangeSpread=360*Math.pow(longRange,1.45)*(human?.86+assist.userShotSpread*.14:cpu.cpuShotSpread);
+  const spread=((100-shooting)*1.05+d*.07+Math.max(0,d-420)*.30+pressure*75)*(human?.52*assist.userShotSpread:cpu.cpuShotSpread)+rangeSpread;
   if(!human&&!header&&this.random()<clamp(.095+(d-180)*.0005+pressure*.21+(75-shooting)*.003+cpu.cpuMissBonus,.035,.48+cpu.cpuMissBonus)){
    const sign=this.random()<.5?-1:1;
    aimY=CY+sign*(GOAL+25+this.random()*90);
   }
   aimY+=(this.random()-.5)*spread;
-  if(miss)aimY+=(this.random()<.5?-1:1)*miss*(95+this.random()*100);
+  if(miss)aimY+=(this.random()<.5?-1:1)*miss*(95+this.random()*100)*(1+longRange*1.55);
   // A first-time header is harder to direct and carries less power than a kick.
   if(header){
    const rival=this.nearest(1-p.side,p),pressure=clamp(1-dist(p,rival)/85,0,1);
@@ -336,7 +363,7 @@ export class SoccerMatch{
     aimY=b.y+(wide-b.y)*ratio;
    }else aimY+=(this.random()-.5)*(108+pressure*65);
   }
-  const power=(660+(shooting-72)*5)*(human?(1.15-.48*miss)*assist.userShotPower:1.12*cpu.cpuShotPower)*(header?.69:1);
+  const power=shotSpeed(shooting,assist,cpu,human,header,timing?.power??(1-.48*miss));
   this.kick(p,gx+this.dir(p.side)*35,aimY,power,'shot');this.ball.header=header;this.stats[p.side].shots++;
   this.eventMsg(header?(timing?timing.label+' header':'Header')+' · '+p.name.split(' ').at(-1):timing?timing.label+' · '+p.name.split(' ').at(-1):p.name.split(' ').at(-1)+' shoots!');
  }
@@ -865,15 +892,16 @@ export class SoccerMatch{
   if(this.restart)return;
   let b=this.ball;if(b.owner){let p=b.owner;this.syncBall(p);this.stats[p.side].possession+=dt;return}
   b.lock=Math.max(0,b.lock-dt);let ox=b.x,oy=b.y;
-  if(b.kind==='pass'&&b.decel){
+  if(b.kind==='shot'||(b.kind==='pass'&&b.decel)){
+   const decel=b.kind==='shot'?SHOT_DECEL:b.decel;
    const speed=Math.hypot(b.vx,b.vy);
-   const next=Math.max(0,speed-b.decel*dt);
-   const travel=(speed+next)*.5*Math.min(dt,speed/b.decel);
+   const next=Math.max(0,speed-decel*dt);
+   const travel=(speed+next)*.5*Math.min(dt,speed/decel);
    const ux=b.vx/(speed||1),uy=b.vy/(speed||1);
    b.x+=ux*travel;b.y+=uy*travel;b.vx=ux*next;b.vy=uy*next;
   }else{
    b.x+=b.vx*dt;b.y+=b.vy*dt;
-   const drag=Math.pow(b.kind==='shot'?.87:.42,dt);b.vx*=drag;b.vy*=drag;
+   const drag=Math.pow(.42,dt);b.vx*=drag;b.vy*=drag;
   }
   if(b.kind==='shot'&&this.shotBlock(ox,oy))return;
   if(b.kind==='shot'&&this.keeperContact(ox,oy))return;
@@ -887,13 +915,15 @@ export class SoccerMatch{
    else this.setPiece(attack,line-this.dir(attack)*7,yy<CY?T+5:B-5,'Corner · '+this.clubs[attack].short);return;
   }
   if(b.y<T||b.y>B){this.setPiece(1-(b.last??0),clamp(b.x,L+15,R-15),clamp(b.y,T+7,B-7),'Throw-in · '+this.clubs[1-(b.last??0)].short);return}
+  // An exhausted shot is now a loose ball that anyone can recover.
+  if(b.kind==='shot'&&Math.hypot(b.vx,b.vy)<1){b.kind='loose';b.vx=b.vy=b.lock=0;b.header=false;b.target=null;this.planAt=0;}
   if(b.lock<=0){
    let touch=b.kind==='pass'||b.kind==='parry'?null:this.players.filter(p=>{if(b.kind==='shot'&&p.slot==='GK')return false;let radius=p.slot==='GK'?clamp(17+(p.ovr-72)*.32,10,26):b.target===p?(this.isHuman(p.side)?this.userAssist(p.side).receiverRadius:18):b.kind==='shot'?8:this.isHuman(p.side)?this.userAssist(p.side).userPickup:this.opponentAssist(p.side).cpuPickup;let dx=b.x-ox,dy=b.y-oy,t=clamp(((p.x-ox)*dx+(p.y-oy)*dy)/(dx*dx+dy*dy||1),0,1);return Math.hypot(p.x-ox-dx*t,p.y-oy-dy*t)<radius}).sort((a,c)=>dist(a,b)-dist(c,b))[0];
    if(touch){
 
     
     this.give(touch,.35);return}
-   if(Math.hypot(b.vx,b.vy)<16){b.vx=b.vy=0;let p=this.players.slice().sort((a,c)=>dist(a,b)-dist(c,b))[0];if(dist(p,b)<27)this.give(p)}
+   if(b.kind!=='shot'&&Math.hypot(b.vx,b.vy)<16){b.vx=b.vy=0;let p=this.players.slice().sort((a,c)=>dist(a,b)-dist(c,b))[0];if(dist(p,b)<27)this.give(p)}
   }
  }
  get minute(){return Math.min(90,Math.floor(this.elapsed/this.seconds*90))}

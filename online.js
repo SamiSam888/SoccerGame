@@ -86,7 +86,7 @@ export function snapshot(m){
  const idx=p=>p?m.players.indexOf(p):-1;
  const remote=m.multiplayer?m.withControl(1,()=>m.current()):m.controls[1]?.active;
  const highlight=m.highlight&&m.replayRemaining>0?{id:m.highlight.id,side:m.highlight.side,scorer:m.highlight.scorer,minute:m.highlight.minute,score:m.highlight.score}:null;
- return {type:'state',intro:!!m.intro,highlight,replayRemaining:m.replayRemaining,players:m.players.map(p=>pfields.map(k=>p[k]??0)),ball:bfields.map(k=>m.ball[k]??null),owner:idx(m.ball.owner),target:idx(m.ball.target),score:[...m.score],elapsed:m.elapsed,half:m.half,tick:m.tick,flash:m.flash,event:m.event,stats:m.stats.map(s=>({...s})),active:idx(remote),ended:m.ended,paused:m.paused,piece:m.piece?.type??null,meter:m.meter?.player.side===1?{center:m.meter.center,width:m.meter.width,progress:m.meter.progress,player:idx(m.meter.player)}:null};
+ return {type:'state',intro:!!m.intro,highlight,replayRemaining:m.replayRemaining,players:m.players.map(p=>pfields.map(k=>p[k]??0)),ball:bfields.map(k=>m.ball[k]??null),owner:idx(m.ball.owner),target:idx(m.ball.target),score:[...m.score],elapsed:m.elapsed,half:m.half,tick:m.tick,flash:m.flash,event:m.event,stats:m.stats.map(s=>({...s})),active:idx(remote),ended:m.ended,paused:m.paused,piece:m.piece?.type??null,meter:m.meter?.player.side===1?{center:m.meter.center,width:m.meter.width,progress:m.meter.progress,distance:m.meter.distance,maxRange:m.meter.maxRange,player:idx(m.meter.player)}:null};
 }
 export function applySnapshot(m,s){
  if(!Array.isArray(s.players)||s.players.length!==22||!Array.isArray(s.ball)||!Array.isArray(s.score)||!s.stats?.length)return false;
