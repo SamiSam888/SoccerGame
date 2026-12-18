@@ -1,4 +1,4 @@
-import {makePlayer, FORMATIONS, lineup, role, TACTICS} from './league.js?v=10';
+import {makePlayer, FORMATIONS, lineup, role, TACTICS} from './league.js?v=11';
 const KEY='touchline-dream-v1';
 const POS=['GK','LB','CB','CB','RB','CM','DM','CM','LW','ST','RW','GK','CB','CM','ST','LM','RM','AM','LB','RB'];
 const ALL_POS=[...new Set(POS)];

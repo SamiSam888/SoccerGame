@@ -1,5 +1,5 @@
 import {difficultyProfile,validDifficulty} from './difficulty.js?v=1';
-import {lineup,role,FORMATIONS,TACTICS,tacticProfile,canPlay,assignPositions} from './league.js?v=10';
+import {lineup,role,FORMATIONS,TACTICS,tacticProfile,canPlay,assignPositions} from './league.js?v=11';
 import {HighlightBuffer,GOAL_REPLAY_SECONDS} from './presentation.js?v=1';
 const W=2540,H=1360,L=70,R=2470,T=58,B=1302,CX=1270,CY=680,GOAL=112;
 export const PITCH=Object.freeze({width:W,height:H,left:L,right:R,top:T,bottom:B,cx:CX,cy:CY,goal:GOAL});
