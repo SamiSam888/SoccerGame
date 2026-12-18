@@ -52,3 +52,5 @@ On a phone or touch device, matches use a full-viewport pitch, a compact score/c
 Player movement, ball travel and AI decisions run at 72% of the previous simulation speed; the five-minute match clock is unchanged. A player stays selected until your team receives possession with another player or you tap Switch (Q). A pass in flight does not change control; if it is intercepted, your current player stays selected. The camera follows that player using a dead zone and bounded smooth panning, with a ball-direction indicator when the ball leaves the screen. The timed shot meter now gives 0.94 seconds before it automatically completes.
 
 Corner crosses can be contested and headed clear; first-time headers have less power and accuracy, keepers can parry into play, and repeated AI corners use a short routine.
+
+Matches open with an animated preview of lineup-based win probabilities, estimated goals, shots and possession. Actual goal moments are replayed from a rolling match-state buffer; offline players may skip the replay. Goal kicks reset both teams into formation, with opponents outside the penalty area and center backs available as outlets.

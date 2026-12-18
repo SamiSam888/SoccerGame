@@ -1,4 +1,5 @@
 import {lineup,role,FORMATIONS} from './league.js';
+import {HighlightBuffer,GOAL_REPLAY_SECONDS} from './presentation.js?v=1';
 const W=2540,H=1360,L=70,R=2470,T=58,B=1302,CX=1270,CY=680,GOAL=112;
 export const PITCH=Object.freeze({width:W,height:H,left:L,right:R,top:T,bottom:B,cx:CX,cy:CY,goal:GOAL});
 export const DOUBLE_TAP_MS=245;
@@ -21,6 +22,7 @@ export class SoccerMatch{
   this.shape=this.clubs[this.user].formation;this.subs=[];
   this.bench=this.clubs[this.user].squad.filter(q=>!this.ownPlayers(this.user).some(p=>p.id===q.id));
   this.kickoff(0);
+  this.replayBuffer=new HighlightBuffer();this.highlight=null;this.goalLog=[];this.goalSequence=0;
   this.appeared=[0,1].map(side=>this.ownPlayers(side).map(p=>p.id));
   if(multiplayer)this.controls[1-this.user]={active:this.nearest(1-this.user,this.ball),input:new Set(),stick:{x:0,y:0},seenPossession:-1,switchTime:0,userPassTarget:null,spacePress:null,buffer:null};
  }
@@ -87,7 +89,7 @@ export class SoccerMatch{
  eventMsg(msg){this.event=msg;this.flash=2.5;this.onEvent(msg)}
  ownPlayers(side){return this.players.filter(p=>p.side===side)}
  nearest(side,point,excludeKeeper=true){return this.ownPlayers(side).filter(p=>!excludeKeeper||p.slot!=='GK').sort((a,b)=>dist(a,point)-dist(b,point))[0]}
- kickoff(side){this.piece=null;this.cornerRun=null;this.planAt=0;
+ kickoff(side){this.piece=null;this.cornerRun=null;this.planAt=0;this.highlight=null;this.replayBuffer?.clear();
   this.players.forEach(p=>{let h=this.homePos(p);p.x=this.dir(p.side)>0?Math.min(h.x,CX-35):Math.max(h.x,CX+35);if(p.slot==='GK')p.x=this.goalX(1-p.side)+this.dir(p.side)*23;p.y=h.y;p.vx=p.vy=0;p.face=this.dir(p.side);p.dribbleX=p.face;p.dribbleY=0;p.think=0;p.dive=0;p.challenge=0;});
   let p=this.ownPlayers(side).find(p=>p.slot==='ST')||this.ownPlayers(side)[9];p.x=CX-this.dir(side)*9;p.y=CY;
   this.ball.x=CX;this.ball.y=CY;this.ball.owner=null;this.userPassTarget=null;this.spacePress=this.buffer=null;this.give(p,1.4);this.restart=null;this.updateActive();
@@ -111,7 +113,7 @@ export class SoccerMatch{
   this.userPassTarget=null;this.spacePress=null;this.buffer=null;this.active=owner?.side===this.user&&owner!==now?owner:list.find(p=>p!==now)||now;this.planAt=0;
  }
  action(key){
-  if(this.paused||this.ended||this.restart)return;
+  if(this.intro||this.paused||this.ended||this.restart)return;
   let p=this.current();if(!p)return;
   if(key==='q'){this.switch();return}
   if(this.ball.owner?.side===this.user)p=this.ball.owner;
@@ -120,7 +122,7 @@ export class SoccerMatch{
  }
  // Space: delay the single pass just long enough to distinguish a double tap.
  space(now){
-  if(this.paused||this.ended||this.restart)return;
+  if(this.intro||this.paused||this.ended||this.restart)return;
   const p=this.ball.owner?.side===this.user?this.ball.owner:this.current();
   if(this.meter?.player.side===this.user){this.finishShot();return}
   if(this.ball.owner!==p){this.spacePress=null;this.action('pass');return}
@@ -156,7 +158,7 @@ export class SoccerMatch{
  // A direct player tap always means pass, even beside the goal or
  // during the shooting meter. Online guests send the exact player index.
  tapPlayer(index){
-  if(this.paused||this.ended||this.restart)return false;
+  if(this.intro||this.paused||this.ended||this.restart)return false;
   const p=this.ball.owner,q=this.players[index];
   if(!p||p.side!==this.user||!q||q.side!==this.user||p===q||this.piece?.type==='Penalty')return false;
   this.spacePress=null;this.meter=null;
@@ -164,7 +166,7 @@ export class SoccerMatch{
  }
  goalAim(point){let gx=this.goalX(this.user);return Math.abs(point.x-gx)<86&&Math.abs(point.y-CY)<GOAL+35}
  pointerAction(start,end,radius=29){
-  if(this.paused||this.ended||this.restart)return false;
+  if(this.intro||this.paused||this.ended||this.restart)return false;
   let p=this.ball.owner?.side===this.user?this.ball.owner:this.current();if(!p)return false;
   const owns=this.ball.owner===p,dx=end.x-start.x,dy=end.y-start.y,drag=Math.hypot(dx,dy)>34,d=this.dir(this.user);
   let target=this.targetAt(end,radius);
@@ -207,7 +209,7 @@ export class SoccerMatch{
  kick(p,x,y,speed,kind,target=null){let b=this.ball;
   const piece=this.piece?.type;
   b.delivery=piece==='Corner'&&kind==='pass'&&target&&dist(p,target)<235?'Short corner':piece;
-  this.piece=null;b.over=false;b.header=false;p.headerUntil=0;
+  this.piece=null;b.over=false;b.header=false;b.kicker=p;p.headerUntil=0;
   let v=kind==='pass'?vec(x-p.x,y-p.y):vec(x-b.x,y-b.y);b.owner=null;b.x=p.x+v.x*13;b.y=p.y+v.y*13;b.vx=v.x*speed;b.vy=v.y*speed;b.lock=.21;b.passer=kind==='pass'?p:null;
   if(b.passer){
    b.x=p.x;b.y=p.y;
@@ -517,7 +519,22 @@ export class SoccerMatch{
   const put=(q,x,y)=>Object.assign(q,{x:clamp(x,L+9,R-9),y:clamp(y,T+9,B-9),vx:0,vy:0});
   put(p,r.x,r.y);
   let target=null,shortCorner=false;
-  if(type==='Corner'){
+  if(type==='Goal kick'){
+   // Restart with both sides back in formation, with no opponent in the
+   // defending penalty area. Two center backs offer safe short outlets.
+   const ownGoal=this.goalX(1-side);
+   for(const q of this.players){
+    const h=this.homePos(q),qd=this.dir(q.side);
+    const x=q.side===side?h.x:ownGoal+d*Math.max(380,(h.x-ownGoal)*d);
+    put(q,x,h.y);
+    Object.assign(q,{face:qd,dribbleX:qd,dribbleY:0,think:0,challenge:0,dive:0,anim:0,mark:null,job:null});
+   }
+   const backs=mates.filter(q=>q.slot==='CB');
+   backs.slice(0,2).forEach((q,i)=>put(q,ownGoal+d*245,CY+(i?1:-1)*145));
+   put(p,ownGoal+d*58,CY);
+   target=backs[0]||mates.slice().sort((a,b)=>dist(p,a)-dist(p,b))[0];
+   this.replayBuffer?.clear();
+  }else if(type==='Corner'){
    const sign=r.y<CY?-1:1;
    for(let i=0;i<4;i++){
     const y=CY+sign*(145-i*90),x=gx-d*(100+i*40);
@@ -572,7 +589,31 @@ export class SoccerMatch{
   }
   return true;
  }
- goal(side){this.score[side]++;this.eventMsg('GOAL! '+this.clubs[side].name);this.userPassTarget=null;this.spacePress=null;this.restart={kick:1-side,time:2.0};this.ball.owner=null;this.ball.vx=this.ball.vy=0;}
+ goal(side){
+  this.score[side]++;
+  const kicker=this.ball.kicker;
+  const scorer=kicker?.side===side?kicker.name:this.clubs[side].name;
+  const info={id:++this.goalSequence,side,scorer,minute:Math.max(1,this.minute),score:[...this.score]};
+  this.replayBuffer.record(this,true);
+  this.highlight={...info,frames:this.replayBuffer.clip()};
+  this.goalLog.push(info);
+  this.eventMsg('GOAL! '+this.clubs[side].name);this.userPassTarget=null;this.spacePress=null;
+  this.restart={kick:1-side,time:GOAL_REPLAY_SECONDS*MATCH_PACE};
+  this.ball.owner=null;this.ball.vx=this.ball.vy=0;
+ }
+ get replayRemaining(){return this.restart?.kick!==undefined?Math.max(0,this.restart.time/MATCH_PACE):this.remoteReplayRemaining||0}
+ skipReplay(){if(this.highlight&&this.restart?.kick!==undefined&&!this.multiplayer)this.restart.time=0}
+ receiveHighlight(info,remaining){
+  if(!info){
+   if(this.highlight)this.replayBuffer.clear();
+   this.highlight=null;this.remoteReplayRemaining=0;return;
+  }
+  if(this.highlight?.id!==info.id){
+   this.replayBuffer.record(this,true);this.highlight={...info,frames:this.replayBuffer.clip()};
+   if(!this.goalLog.some(g=>g.id===info.id))this.goalLog.push(info);
+  }
+  this.remoteReplayRemaining=remaining;
+ }
  // Sweep the pass against moving players, in order of first contact.
  passContact(ox,oy){
   const b=this.ball,dx=b.x-ox,dy=b.y-oy;
@@ -623,7 +664,7 @@ export class SoccerMatch{
   return true;
  }
  step(dt){
-  if(this.paused||this.ended)return;let clockDt=Math.min(dt,.05);this.flash=Math.max(0,this.flash-clockDt);dt=clockDt*MATCH_PACE;if(this.meter){
+  if(this.intro||this.paused||this.ended)return;let clockDt=Math.min(dt,.05);this.flash=Math.max(0,this.flash-clockDt);dt=clockDt*MATCH_PACE;if(this.meter){
    this.meter.progress=Math.min(1,this.meter.progress+clockDt/SHOT_TIMING_SECONDS);
    dt*=.45;clockDt*=.45;
    if(this.meter.progress>=1){const side=this.meter.player.side;if(this.multiplayer)this.withControl(side,()=>this.finishShot());else this.finishShot();}
@@ -638,6 +679,7 @@ export class SoccerMatch{
    }
    return;
   }
+  this.replayBuffer.record(this);
   this.elapsed+=clockDt;
   if(this.elapsed>=this.seconds/2&&this.half===1){this.half=2;this.paused=true;this.kickoff(1);this.eventMsg('Half time');return}
   if(this.elapsed>=this.seconds){this.elapsed=this.seconds;this.meter=null;this.ended=true;this.eventMsg('Full time');this.onEnd([...this.score],this.stats);return}
@@ -679,7 +721,7 @@ export class SoccerMatch{
    b.target=null;this.userPassTarget=null;this.switchTime=0;this.planAt=0;
   }
   if(b.x<L||b.x>R){let line=b.x<L?L:R,yy=oy+(b.y-oy)*(line-ox)/(b.x-ox||1);let attack=this.dir(0)>0?(line===R?0:1):(line===R?1:0);
-   if(b.kind!=='parry'&&Math.abs(yy-CY)<GOAL){this.goal(attack);return}
+   if(b.kind!=='parry'&&Math.abs(yy-CY)<GOAL){b.x=line;b.y=yy;this.goal(attack);return}
    if(b.last===attack){let def=1-attack;this.setPiece(def,line+this.dir(def)*30,CY,'Goal kick · '+this.clubs[def].short)}
    else this.setPiece(attack,line-this.dir(attack)*7,yy<CY?T+5:B-5,'Corner · '+this.clubs[attack].short);return;
   }
@@ -707,7 +749,7 @@ export function renderMatch(ctx,m){
  for(const side of [0,1]){let x=side?R:L,d=side?-1:1;ctx.strokeStyle='#a7d7b7';ctx.strokeRect(side?x-250:x,CY-260,250,520);ctx.strokeRect(side?x-85:x,CY-136,85,272);ctx.fillRect(x+d*174-2,CY-2,4,4);ctx.beginPath();ctx.arc(x+d*174,CY,100,side?Math.PI*.70:-Math.PI*.30,side?Math.PI*1.30:Math.PI*.30);ctx.stroke();
   ctx.fillStyle='#d6e7e01d';ctx.fillRect(side?x:x-21,CY-GOAL,21,GOAL*2);ctx.strokeStyle='#c1d9d0';ctx.lineWidth=2;ctx.strokeRect(side?x:x-21,CY-GOAL,21,GOAL*2);ctx.strokeStyle='#d4e7d455';ctx.lineWidth=1;for(let i=-GOAL;i<GOAL;i+=10){ctx.beginPath();ctx.moveTo(x,CY+i);ctx.lineTo(x-d*21,CY+i);ctx.stroke()}for(let i=0;i<21;i+=7){ctx.beginPath();ctx.moveTo(x-d*i,CY-GOAL);ctx.lineTo(x-d*i,CY+GOAL);ctx.stroke()}}
  const active=m.current(),time=m.tick;
- if(m.ball.owner?.side===m.user){
+ if(!m.isReplay&&m.ball.owner?.side===m.user){
   let gx=m.goalX(m.user);ctx.strokeStyle='#ddf5a6';ctx.lineWidth=3;ctx.strokeRect(gx-5,CY-GOAL+4,10,GOAL*2-8);
   let q=m.aim&&m.targetAt(m.aim.end,36);if(q){ctx.strokeStyle='#e3ff9c';ctx.lineWidth=3;ctx.beginPath();ctx.arc(q.x,q.y,21,0,Math.PI*2);ctx.stroke()}
   if(m.aim){let e=m.aim.end;ctx.save();ctx.setLineDash([9,6]);ctx.strokeStyle='#e7ffb7';ctx.lineWidth=2.5;ctx.beginPath();ctx.moveTo(m.ball.owner.x,m.ball.owner.y);ctx.lineTo(e.x,e.y);ctx.stroke();ctx.restore();ctx.strokeStyle='#fff';ctx.beginPath();ctx.arc(e.x,e.y,10,0,Math.PI*2);ctx.stroke()}
@@ -739,6 +781,7 @@ export function renderMatch(ctx,m){
   b.kind==='pass'&&['Throw-in','Corner'].includes(b.delivery)?Math.sin(Math.PI*clamp(1-Math.hypot(b.vx,b.vy)**2/(2*b.decel*b.roll),0,1))*(b.delivery==='Corner'?36:20):0;
  ctx.fillStyle='#142a2590';ctx.beginPath();ctx.ellipse(b.x+2,b.y+4,6,3,0,0,Math.PI*2);ctx.fill();ctx.fillStyle='#faf7eb';ctx.beginPath();ctx.arc(b.x,b.y-arc,5,0,Math.PI*2);ctx.fill();ctx.fillStyle='#2a3542';ctx.fillRect(b.x-2,b.y-arc-2,3,3);ctx.fillRect(b.x+2,b.y-arc+1,2,2);
  ctx.restore();
+ if(m.isReplay)return;
  // Screen-fixed tactical mini-map and off-screen attacking direction.
  let mw=m.touchHud?Math.min(220,cam.w*.30):188,mh=m.touchHud?mw*.20:37;
  let mx=cam.w/2-mw/2,my=cam.h-mh-(m.touchHud?(m.touchSafeBottom||0)+15:10);
@@ -755,6 +798,6 @@ export function renderMatch(ctx,m){
   ctx.fillText(arrow+' BALL',x,y+4);
  }
  let d=m.dir(m.user),gx=m.goalX(m.user);
- if(m.ball.owner===active&&(gx<cam.x||gx>cam.x+cam.w)){let ax=d>0?cam.w-11:11,ay=clamp(CY-cam.y,45,cam.h-70);ctx.fillStyle='#15282ad9';rounded(ctx,ax+(d>0?-77:0),ay-16,77,32,5);ctx.fillStyle='#e4f4ad';ctx.font='bold 13px system-ui';ctx.textAlign='center';ctx.fillText(d>0?'GOAL →':'← GOAL',ax+(d>0?-38:38),ay+4)}
+ if(active&&m.ball.owner===active&&(gx<cam.x||gx>cam.x+cam.w)){let ax=d>0?cam.w-11:11,ay=clamp(CY-cam.y,45,cam.h-70);ctx.fillStyle='#15282ad9';rounded(ctx,ax+(d>0?-77:0),ay-16,77,32,5);ctx.fillStyle='#e4f4ad';ctx.font='bold 13px system-ui';ctx.textAlign='center';ctx.fillText(d>0?'GOAL →':'← GOAL',ax+(d>0?-38:38),ay+4)}
 }
 

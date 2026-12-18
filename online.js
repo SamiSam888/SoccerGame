@@ -84,7 +84,8 @@ const bfields=['x','y','vx','vy','lock','last','kind','delivery','over','decel',
 export function snapshot(m){
  const idx=p=>p?m.players.indexOf(p):-1;
  const remote=m.multiplayer?m.withControl(1,()=>m.current()):m.controls[1]?.active;
- return {type:'state',players:m.players.map(p=>pfields.map(k=>p[k]??0)),ball:bfields.map(k=>m.ball[k]??null),owner:idx(m.ball.owner),target:idx(m.ball.target),score:[...m.score],elapsed:m.elapsed,half:m.half,tick:m.tick,flash:m.flash,event:m.event,stats:m.stats.map(s=>({...s})),active:idx(remote),ended:m.ended,paused:m.paused,piece:m.piece?.type??null,meter:m.meter?.player.side===1?{center:m.meter.center,width:m.meter.width,progress:m.meter.progress,player:idx(m.meter.player)}:null};
+ const highlight=m.highlight&&m.replayRemaining>0?{id:m.highlight.id,side:m.highlight.side,scorer:m.highlight.scorer,minute:m.highlight.minute,score:m.highlight.score}:null;
+ return {type:'state',intro:!!m.intro,highlight,replayRemaining:m.replayRemaining,players:m.players.map(p=>pfields.map(k=>p[k]??0)),ball:bfields.map(k=>m.ball[k]??null),owner:idx(m.ball.owner),target:idx(m.ball.target),score:[...m.score],elapsed:m.elapsed,half:m.half,tick:m.tick,flash:m.flash,event:m.event,stats:m.stats.map(s=>({...s})),active:idx(remote),ended:m.ended,paused:m.paused,piece:m.piece?.type??null,meter:m.meter?.player.side===1?{center:m.meter.center,width:m.meter.width,progress:m.meter.progress,player:idx(m.meter.player)}:null};
 }
 export function applySnapshot(m,s){
  if(!Array.isArray(s.players)||s.players.length!==22||!Array.isArray(s.ball)||!Array.isArray(s.score)||!s.stats?.length)return false;
@@ -94,6 +95,11 @@ export function applySnapshot(m,s){
  m.ball.owner=at(s.owner);m.ball.target=at(s.target);
  m.active=at(s.active)||m.nearest(1,m.ball);m.seenPossession=m.possessionSerial;
  Object.assign(m,{score:s.score,elapsed:s.elapsed,half:s.half,tick:s.tick,flash:s.flash,event:String(s.event).slice(0,100),stats:s.stats,ended:!!s.ended,paused:!!s.paused,piece:s.piece?{type:s.piece}:null,meter:s.meter?{...s.meter,player:at(s.meter.player)}:null});
+ if(s.intro===false)m.intro=false;
+ if(s.highlight&&Number.isFinite(s.replayRemaining)&&s.replayRemaining>0&&[0,1].includes(s.highlight.side)&&Number.isInteger(s.highlight.id)){
+  const g=s.highlight;
+  m.receiveHighlight({id:g.id,side:g.side,scorer:String(g.scorer).slice(0,100),minute:Math.max(1,Math.min(90,Number(g.minute)||1)),score:[...m.score]},Math.min(5,s.replayRemaining));
+ }else{m.receiveHighlight(null,0);if(!m.intro&&!m.paused&&!m.ended)m.replayBuffer.record(m)}
  return true;
 }
 export function applyInput(m,msg,now){

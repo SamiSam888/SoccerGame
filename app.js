@@ -1,8 +1,10 @@
 import {TIERS,FORMATIONS,role,clubs,newCareer,club,table,lineup,teamPower,fixtures,nextFixture,maxWeeks,advance,rollover,sign,sell,funding,academyPlayers,promote,reprice} from './league.js?v=9';
-import {SoccerMatch,renderMatch} from './match.js?v=17';
+import {SoccerMatch,renderMatch} from './match.js?v=18';
+import {INTRO_SECONDS,GOAL_REPLAY_SECONDS,projectMatch,replayView} from './presentation.js?v=1';
+import {PITCH} from './match.js?v=18';
 import {joystickVector,mobileViewport} from './mobile.js?v=1';
 import {loadDream,saveDream,opponent,reward,scout,claim,train,release,xpNeeded,usedPlayers} from './dream.js?v=1';
-import {Room,roomCode,cleanCode,safeTeam,snapshot,applySnapshot,applyInput,movementKeys} from './online.js?v=4';
+import {Room,roomCode,cleanCode,safeTeam,snapshot,applySnapshot,applyInput,movementKeys} from './online.js?v=5';
 const app=document.querySelector('#app'),KEY='touchline-career-v1';
 let mode='career',dream=loadDream(),dreamTab='team',dreamSlot=null,room=null,roomStatus='',roomJoin='',roomTeam='dream',matchKind='career',rewardSummary=null,onlineDream=false,onlineLast=0,onlineSent=0,remoteInputAt=0,halfAt=0,onlineStartAt=0;
 let resetTouch=null;
@@ -76,6 +78,8 @@ function handle(action){
  if(a==='mode'){closeRoom();mode=v;dreamSlot=null;render();return}
  if(a.startsWith('dream-')){handleDream(a,v);return}
  if(a.startsWith('room-')){handleRoom(a,v);return}
+ if(a==='kickoff-now'&&match?.intro&&matchKind!=='online'){match.introUntil=0;return}
+ if(a==='skip-highlight'&&match&&matchKind!=='online'){match.skipReplay();return}
  if(matchKind==='online'&&match&&['pause','resume','reshape','substitute','exit-match','abandon'].includes(a)){if(a==='exit-match'||a==='abandon'){leaveOnline('You left the room.');}return}
  if(a==='club'){selection=v;setup();return}if(a==='setup-tier'){setupTier=+v;query='';setup();return}if(a==='start'){state=newCareer(selection);tierView=club(state).tier;page='overview';save();render();return}if(a==='close'){document.querySelector('.modal-back')?.remove();return}
  if(a==='nav'){page=v;chosenSlot=null;if(v==='table')tierView=readClub().tier;render();return}if(a==='tier'){tierView=+v;render();return}
@@ -103,17 +107,30 @@ function startMatch(){
  let f=nextFixture(state);if(!f)return;let h=club(state,f.home),a=club(state,f.away);
  launchMatch(h,a,state.user,'career');
 }
+function pregameHtml(m,online){
+ const p=projectMatch(m),[h,a]=m.clubs,team=(c,i)=>'<div class="intro-team side-'+i+'" style="--team-color:'+c.color+'">'+crest(c,'big')+'<strong>'+esc(c.name)+'</strong><small>'+c.formation+' · '+Math.round(p.teams[i].ovr)+' OVR</small></div>';
+ const stat=(label,values)=>'<div class="intro-stat"><b>'+values[0]+'</b><span>'+label+'</span><b>'+values[1]+'</b></div>';
+ const [hw,draw,aw]=p.odds;
+ return '<section class="intro-stage" aria-label="Pre-match summary"><div class="intro-beams" aria-hidden="true"></div><div class="intro-panel"><div class="intro-eyebrow">TOUCHLINE <span> / </span> MATCH PREVIEW</div><div class="intro-fixture">'+team(h,0)+'<div class="intro-vs">VS</div>'+team(a,1)+'</div><div class="intro-projections"><div class="intro-odds"><span>'+esc(h.short)+' '+hw+'%</span><span>Draw '+draw+'%</span><span>'+aw+'% '+esc(a.short)+'</span></div><div class="intro-odds-bar" aria-hidden="true"><i style="width:'+hw+'%"></i><i style="width:'+draw+'%"></i><i style="width:'+aw+'%"></i></div>'+stat('Expected goals',p.goals.map(v=>v.toFixed(1)))+stat('Projected possession',p.possession.map(v=>v+'%'))+stat('Projected shots',p.shots)+stat('Attack rating',p.teams.map(t=>Math.round(t.attack)))+stat('Defense rating',p.teams.map(t=>Math.round(t.defense)))+'</div><div class="intro-footer"><small>Lineup-based estimates</small>'+(online?'<strong>Kickoff shortly</strong>':btn('Kick off','kickoff-now','small'))+'</div><div class="intro-timer" aria-hidden="true"><i></i></div></div></section>';
+}
+function highlightHtml(m,g,online){
+ const club=m.clubs[g.side];
+ return '<section class="goal-presentation" aria-label="Goal highlight"><div class="goal-card"><div class="goal-club">'+crest(club,'sm')+'<div><strong id="goal-title">GOAL!</strong><small>'+esc(g.scorer)+' · '+g.minute+'′</small></div></div><div class="goal-score">'+g.score.join(' : ')+'</div></div><div class="replay-footer"><span id="replay-label">GOAL HIGHLIGHT</span><div class="replay-track"><i id="replay-progress"></i></div>'+(online?'':btn('Skip','skip-highlight','secondary small'))+'</div></section>';
+}
 function launchMatch(h,a,user,kind){
  matchSaved=false;rewardSummary=null;matchKind=kind;onlineLast=onlineSent=remoteInputAt=halfAt=0;onlineStartAt=performance.now();
  const online=kind==='online',host=online&&room?.host;
  match=new SoccerMatch(h,a,user,{multiplayer:!!host,onEnd:(score)=>{completeMatch(score);if(host)room?.send(snapshot(match));overlay()}});
- app.innerHTML='<main class="match-view"><div class="match-top">'+brand()+'<div class="actions">'+(online?'<span class="tag good online-status">ONLINE · '+(host?'HOST':'GUEST')+'</span>':'<button class="btn secondary small match-menu" data-action="pause" aria-label="Pause · Tactics"><span class="desktop-label">Pause · Tactics</span><span class="mobile-label" aria-hidden="true">Ⅱ</span></button>')+' <button class="btn secondary small match-menu" data-action="exit-match" aria-label="Exit"><span class="desktop-label">Exit</span><span class="mobile-label" aria-hidden="true">×</span></button>'+'</div></div><div class="scorebar"><div class="score-team">'+crest(h)+'<span class="team-full">'+esc(h.name)+'</span></div><div class="score-center"><strong id="score">0 : 0</strong><div id="clock"><span id="clock-time">00:00 · 1ST</span><span id="clock-odds"></span></div></div><div class="score-team">'+'<span class="team-full">'+esc(a.name)+'</span>'+crest(a)+'</div></div><div class="stadium"><canvas id="pitch" width="1040" height="690" aria-label="Live eleven-a-side soccer match"></canvas><div id="event" class="match-banner" hidden></div><div id="shot-meter" hidden style="position:absolute;bottom:13%;left:50%;transform:translateX(-50%);width:min(78%,340px);background:#0a1626f5;color:white;border-radius:12px;padding:12px 16px;text-align:center;pointer-events:none;font:bold 13px system-ui;box-shadow:0 5px 20px #0006"><span class="desktop-label">TAP AGAIN IN GREEN · E / C / SPACE</span><span class="mobile-label">TAP SHOOT IN GREEN</span><div style="position:relative;height:15px;margin-top:9px;background:linear-gradient(90deg,#ed725c,#ffc759 60%,#ed725c);border-radius:5px"><div id="sweet" style="position:absolute;height:100%;background:#2ddc84;box-shadow:inset 0 0 0 2px #baffcb"></div><div id="needle" style="position:absolute;top:-4px;height:23px;width:4px;background:white;box-shadow:0 0 0 2px #142137;border-radius:3px;transform:translateX(-50%)"></div></div></div><div id="overlay"></div></div><div class="match-bottom"><div class="active-info"><strong id="active-name"></strong><small id="active-pos" style="margin-left:8px"></small><div class="energy"><i id="energy"></i></div></div><div class="keys"><span class="key">WASD / ↑↓←→</span> Move · <span class="key">F / X</span> Pass / tackle · <span class="key">E / C</span> Shoot twice · <span class="key">Q</span> Switch · <span class="key">SHIFT</span> Sprint</div><div id="possession" class="tag good"></div></div><div class="aim-hint">Click a teammate to pass · right-click or click the goal to shoot · press again in green · Space also passes</div><div class="touch-controls"><button type="button" id="joystick" class="joystick" aria-label="Move player joystick"><span class="joystick-cross" aria-hidden="true"></span><span id="joystick-knob" class="joystick-knob" aria-hidden="true"></span></button><div class="touch-actions"><button data-key="shift" aria-label="Hold to sprint">Sprint</button><button data-key="q" aria-label="Switch player">Switch</button><button data-key="pass" aria-label="Pass or tackle">Pass</button><button data-key="shoot" aria-label="Shoot">Shoot</button></div></div></main>';
+ match.intro=true;match.introUntil=performance.now()+INTRO_SECONDS*1000;
+ app.innerHTML='<main class="match-view"><div class="match-top">'+brand()+'<div class="actions">'+(online?'<span class="tag good online-status">ONLINE · '+(host?'HOST':'GUEST')+'</span>':'<button class="btn secondary small match-menu" data-action="pause" aria-label="Pause · Tactics"><span class="desktop-label">Pause · Tactics</span><span class="mobile-label" aria-hidden="true">Ⅱ</span></button>')+' <button class="btn secondary small match-menu" data-action="exit-match" aria-label="Exit"><span class="desktop-label">Exit</span><span class="mobile-label" aria-hidden="true">×</span></button>'+'</div></div><div class="scorebar"><div class="score-team">'+crest(h)+'<span class="team-full">'+esc(h.name)+'</span></div><div class="score-center"><strong id="score">0 : 0</strong><div id="clock"><span id="clock-time">00:00 · 1ST</span><span id="clock-odds"></span></div></div><div class="score-team">'+'<span class="team-full">'+esc(a.name)+'</span>'+crest(a)+'</div></div><div class="stadium"><canvas id="pitch" width="1040" height="690" aria-label="Live eleven-a-side soccer match"></canvas><div id="event" class="match-banner" hidden></div><div id="shot-meter" hidden style="position:absolute;bottom:13%;left:50%;transform:translateX(-50%);width:min(78%,340px);background:#0a1626f5;color:white;border-radius:12px;padding:12px 16px;text-align:center;pointer-events:none;font:bold 13px system-ui;box-shadow:0 5px 20px #0006"><span class="desktop-label">TAP AGAIN IN GREEN · E / C / SPACE</span><span class="mobile-label">TAP SHOOT IN GREEN</span><div style="position:relative;height:15px;margin-top:9px;background:linear-gradient(90deg,#ed725c,#ffc759 60%,#ed725c);border-radius:5px"><div id="sweet" style="position:absolute;height:100%;background:#2ddc84;box-shadow:inset 0 0 0 2px #baffcb"></div><div id="needle" style="position:absolute;top:-4px;height:23px;width:4px;background:white;box-shadow:0 0 0 2px #142137;border-radius:3px;transform:translateX(-50%)"></div></div></div><div id="presentation" hidden></div><div id="overlay"></div></div><div class="match-bottom"><div class="active-info"><strong id="active-name"></strong><small id="active-pos" style="margin-left:8px"></small><div class="energy"><i id="energy"></i></div></div><div class="keys"><span class="key">WASD / ↑↓←→</span> Move · <span class="key">F / X</span> Pass / tackle · <span class="key">E / C</span> Shoot twice · <span class="key">Q</span> Switch · <span class="key">SHIFT</span> Sprint</div><div id="possession" class="tag good"></div></div><div class="aim-hint">Click a teammate to pass · right-click or click the goal to shoot · press again in green · Space also passes</div><div class="touch-controls"><button type="button" id="joystick" class="joystick" aria-label="Move player joystick"><span class="joystick-cross" aria-hidden="true"></span><span id="joystick-knob" class="joystick-knob" aria-hidden="true"></span></button><div class="touch-actions"><button data-key="shift" aria-label="Hold to sprint">Sprint</button><button data-key="q" aria-label="Switch player">Switch</button><button data-key="pass" aria-label="Pass or tackle">Pass</button><button data-key="shoot" aria-label="Shoot">Shoot</button></div></div></main>';
  // Put the same controls directly over the pitch on desktop and mobile.
+ const stage=document.querySelector('#presentation');stage.innerHTML=pregameHtml(match,online);stage.hidden=false;
  const controls=document.querySelector('.touch-controls');
  document.querySelector('.stadium').append(controls);
  const view=document.querySelector('.match-view'),joy=document.querySelector('#joystick'),knob=document.querySelector('#joystick-knob');
+ view.classList.add('is-intro');
  const canvas=document.querySelector('#pitch'),ctx=canvas.getContext('2d'),touchQuery=matchMedia('(pointer: coarse), (max-width: 720px), (max-height: 520px) and (orientation: landscape)');
- let last=performance.now(),lastSize='',pointer=null,stickPointer=null;
+ let last=performance.now(),lastSize='',pointer=null,stickPointer=null,shownGoal=0;
  const actionButtons=[...document.querySelectorAll('[data-key]')];
  function moveStick(e){
   if(!match||match.paused||match.ended||stickPointer!==e.pointerId)return;
@@ -166,18 +183,36 @@ function launchMatch(h,a,user,kind){
   sendPointer(start,end,radius);match.aim=null;pointer=null;});
  for(let type of ['pointercancel','lostpointercapture'])canvas.addEventListener(type,()=>{pointer=null;if(match)match.aim=null});
 
- function frame(now){if(!match)return;let m=match,dt=Math.min((now-last)/1000,.05);last=now;fit();if(matchKind==='online'){
+ function frame(now){if(!match)return;let m=match,dt=Math.min((now-last)/1000,.05);last=now;fit();
+ if(m.intro&&((!online||host)&&now>=m.introUntil||online&&!host&&m.elapsed>0)){m.intro=false;clearMatchInput()}
+ if(m.intro){
+  const timer=stage.querySelector('.intro-timer i');if(timer)timer.style.transform='scaleX('+Math.max(0,Math.min(1,(m.introUntil-now)/(INTRO_SECONDS*1000)))+')';
+ }else if(view.classList.contains('is-intro')){view.classList.remove('is-intro');stage.hidden=true;stage.innerHTML='';clearMatchInput()}
+ if(matchKind==='online'){
   if(!room||room.closed)return;
   if(room.host){
    if(m.paused&&!m.ended){if(!halfAt)halfAt=now;if(now-halfAt>2400){m.resume();halfAt=0;overlay()}}
    if(now-remoteInputAt>1200)m.withControl(1,()=>m.clearInput());
    m.withControl(1,()=>m.flushSpace(now));m.flushSpace(now);
    // Brief countdown allows the guest to finish loading before kickoff.
-   if(now-onlineStartAt>1400)m.step(dt);
+   if(!m.intro)m.step(dt);
    if(now-onlineSent>55||m.ended){onlineSent=now;room.send(snapshot(m))}
   }else if(now-onlineSent>60){onlineSent=now;room.send({type:'input',keys:movementKeys(m.input),stick:m.stick})}
- }else{m.flushSpace(now);m.step(dt)}
- m.updateCamera(dt);renderMatch(ctx,m);
+ }else if(!m.intro){m.flushSpace(now);m.step(dt)}
+ const remaining=m.replayRemaining,g=m.highlight;
+ if(g&&remaining>0&&!m.intro){
+  if(shownGoal!==g.id){shownGoal=g.id;clearMatchInput();stage.innerHTML=highlightHtml(m,g,online);stage.hidden=false;view.classList.add('is-highlight')}
+  const age=GOAL_REPLAY_SECONDS-remaining,progress=Math.max(0,Math.min(1,(age-.65)/(GOAL_REPLAY_SECONDS-.65)));
+  const celebrating=age<.65;
+  stage.classList.toggle('goal-sting',celebrating);
+  document.querySelector('#goal-title').textContent=celebrating?'GOAL!':'GOAL REPLAY';
+  document.querySelector('#replay-label').textContent=celebrating?'GOAL HIGHLIGHT':'REPLAY';
+  document.querySelector('#replay-progress').style.width=(progress*100)+'%';
+  renderMatch(ctx,replayView(m,g,celebrating?1:progress,PITCH));
+ }else{
+  if(shownGoal){shownGoal=0;view.classList.remove('is-highlight');stage.classList.remove('goal-sting');stage.hidden=true;stage.innerHTML='';clearMatchInput()}
+  m.updateCamera(dt);renderMatch(ctx,m);
+ }
  const meter=document.querySelector('#shot-meter'),shot=m.meter?.player?.side===m.user?m.meter:null;
  meter.hidden=!shot||m.paused;
  if(shot){
@@ -187,7 +222,7 @@ function launchMatch(h,a,user,kind){
  }
  document.querySelector('[data-key="shoot"]').textContent=shot?'Finish!':'Shoot';
  document.querySelector('[data-key="pass"]').textContent=m.ball.owner?.side===m.user?'Pass':'Tackle';
- document.querySelector('#score').textContent=m.score.join(' : ');document.querySelector('#clock-time').textContent=String(m.minute).padStart(2,'0')+':00 · '+(m.half===1?'1ST':'2ND');if(!m.touchHud)document.querySelector('#clock-odds').textContent=' · WIN '+m.odds()[m.user*2]+'%';let p=m.current(),e=document.querySelector('#event');e.hidden=!!shot||m.flash<=0;e.textContent=m.event;document.querySelector('#active-name').textContent=p?.name||'';document.querySelector('#active-pos').textContent=p?p.slot+' · '+p.ovr+' OVR':'';document.querySelector('#energy').style.width=(p?.energy||0)+'%';document.querySelector('#possession').textContent=m.piece?m.piece.type.toUpperCase():m.ball.owner?.side===m.user?(m.ball.owner.shield>0?'PROTECTED':'IN POSSESSION'):m.ball.owner?'DEFENDING':'LOOSE BALL';
+ document.querySelector('#score').textContent=m.score.join(' : ');document.querySelector('#clock-time').textContent=String(m.minute).padStart(2,'0')+':00 · '+(m.half===1?'1ST':'2ND');if(!m.touchHud)document.querySelector('#clock-odds').textContent=' · WIN '+m.odds()[m.user*2]+'%';let p=m.current(),e=document.querySelector('#event');e.hidden=!!shot||m.flash<=0||m.intro||!!shownGoal;e.textContent=m.event;document.querySelector('#active-name').textContent=p?.name||'';document.querySelector('#active-pos').textContent=p?p.slot+' · '+p.ovr+' OVR':'';document.querySelector('#energy').style.width=(p?.energy||0)+'%';document.querySelector('#possession').textContent=m.piece?m.piece.type.toUpperCase():m.ball.owner?.side===m.user?(m.ball.owner.shield>0?'PROTECTED':'IN POSSESSION'):m.ball.owner?'DEFENDING':'LOOSE BALL';
  if((m.paused||m.ended)&&stickPointer!==null)clearMatchInput();
  if(matchKind==='online'&&m.ended){completeMatch(m.score);overlay()}else if(matchKind==='online'&&!m.paused&&document.querySelector('.match-overlay'))overlay();else if(m.paused&&!document.querySelector('.match-overlay'))overlay();if(!m.ended)raf=requestAnimationFrame(frame)}
  raf=requestAnimationFrame(frame);
@@ -205,13 +240,13 @@ function overlay(mode=''){let el=document.querySelector('#overlay');if(!el||!mat
  if(matchKind==='online'&&!final){el.innerHTML='<div class="match-overlay"><div class="modal"><h2>Half time</h2><p>Second half begins shortly.</p></div></div>';return}
  let total=m.stats[0].possession+m.stats[1].possession||1;
  let stats=mode!=='exit'?'<div class="match-result-stats">'+[['Shots',m.stats[0].shots,m.stats[1].shots],['Saves',m.stats[0].saves,m.stats[1].saves],['Completed',m.stats[0].completed,m.stats[1].completed],['Passes',m.stats[0].passes,m.stats[1].passes],['Possession',Math.round(m.stats[0].possession/total*100)+'%',Math.round(m.stats[1].possession/total*100)+'%'],['Fouls',m.stats[0].fouls,m.stats[1].fouls],['Corners',m.stats[0].corners,m.stats[1].corners],['Throw-ins',m.stats[0].throws,m.stats[1].throws],['Tackles',m.stats[0].tackles,m.stats[1].tackles]].map(([l,h,a])=>'<strong>'+h+'</strong><span>'+l+'</span><strong>'+a+'</strong>').join('')+'</div>':'';
- el.innerHTML='<div class="match-overlay" style="grid-template-rows:minmax(0,1fr);overflow:auto"><div class="modal" style="max-height:100%;overflow:auto"><div class="eyebrow">'+(final?'Match complete':mode==='exit'?'Leave match?':half?'Half time':'Match paused')+'</div><div class="score-large">'+m.score.join(' — ')+'</div><p>'+esc(m.clubs[0].name)+' vs '+esc(m.clubs[1].name)+'</p>'+stats+(mode==='exit'||(matchKind==='online'&&!final)?'':teamSheet(m))+(final&&rewardSummary?rewardHtml(rewardSummary):'')+(mode==='exit'?'<p>Leaving now will discard the match. No result or progression will be saved.</p>':'')+'<div class="actions">'+(final?btn(matchKind==='career'?'Return to club':matchKind==='dream'?'Return to Dream Squad':'Back to online rooms','continue-match'):mode==='exit'?btn('Resume','resume')+btn('Discard match','abandon','danger'):btn(half?'Start second half':'Resume match','resume'))+'</div></div></div>';
+ el.innerHTML='<div class="match-overlay" style="grid-template-rows:minmax(0,1fr);overflow:auto"><div class="modal" style="max-height:100%;overflow:auto"><div class="eyebrow">'+(final?'Match complete':mode==='exit'?'Leave match?':half?'Half time':'Match paused')+'</div><div class="score-large">'+m.score.join(' — ')+'</div><p>'+esc(m.clubs[0].name)+' vs '+esc(m.clubs[1].name)+'</p>'+stats+(final&&m.goalLog.length?'<div class="final-goals"><strong>Goals</strong>'+m.goalLog.map(g=>'<div><small>'+g.minute+'′</small><span>'+esc(g.scorer)+'</span><b>'+g.score.join(' : ')+'</b></div>').join('')+'</div>':'')+(mode==='exit'||(matchKind==='online'&&!final)?'':teamSheet(m))+(final&&rewardSummary?rewardHtml(rewardSummary):'')+(mode==='exit'?'<p>Leaving now will discard the match. No result or progression will be saved.</p>':'')+'<div class="actions">'+(final?btn(matchKind==='career'?'Return to club':matchKind==='dream'?'Return to Dream Squad':'Back to online rooms','continue-match'):mode==='exit'?btn('Resume','resume')+btn('Discard match','abandon','danger'):btn(half?'Start second half':'Resume match','resume'))+'</div></div></div>';
 }
 function clearMatchInput(){match?.clearInput();resetTouch?.()}
-function togglePause(){if(!match||match.ended||matchKind==='online')return;match.paused=!match.paused;clearMatchInput();match.spacePress=null;match.aim=null;overlay()}
+function togglePause(){if(!match||match.intro||match.ended||matchKind==='online')return;match.paused=!match.paused;clearMatchInput();match.spacePress=null;match.aim=null;overlay()}
 function endMatch(){clearMatchInput();resetTouch=null;cancelAnimationFrame(raf);match=null;page='overview';if(matchKind==='online'){closeRoom();roomStatus='Match complete.'}matchKind='career';render()}
-window.addEventListener('keydown',e=>{if(!match)return;if(e.target.tagName==='SELECT')return;let k=e.key.toLowerCase();if(['arrowup','arrowdown','arrowleft','arrowright','w','a','s','d','shift',' ','x','z','c','e','f','q','escape','p'].includes(k)){e.preventDefault();if(k==='escape'||k==='p'){if(!e.repeat)togglePause();return}if(k===' '){if(!e.repeat)sendSpace();return}match.input.add(k);if(!e.repeat)sendAction(k==='e'?'shoot':k==='f'?'pass':k)}})
-window.addEventListener('keyup',e=>match?.input.delete(e.key.toLowerCase()));window.addEventListener('blur',()=>{if(match&&!match.ended){clearMatchInput();match.spacePress=null;match.aim=null;if(matchKind!=='online'){match.paused=true;overlay()}else if(room&&!room.host)room.send({type:'input',keys:[],stick:{x:0,y:0}})}});
+window.addEventListener('keydown',e=>{if(!match)return;if(e.target.tagName==='SELECT')return;if(match.intro||match.highlight)return;let k=e.key.toLowerCase();if(['arrowup','arrowdown','arrowleft','arrowright','w','a','s','d','shift',' ','x','z','c','e','f','q','escape','p'].includes(k)){e.preventDefault();if(k==='escape'||k==='p'){if(!e.repeat)togglePause();return}if(k===' '){if(!e.repeat)sendSpace();return}match.input.add(k);if(!e.repeat)sendAction(k==='e'?'shoot':k==='f'?'pass':k)}})
+window.addEventListener('keyup',e=>match?.input.delete(e.key.toLowerCase()));window.addEventListener('blur',()=>{if(match&&!match.ended){clearMatchInput();match.spacePress=null;match.aim=null;if(matchKind!=='online'&&!match.intro&&!match.highlight){match.paused=true;overlay()}else if(room&&!room.host)room.send({type:'input',keys:[],stick:{x:0,y:0}})}});
 function completeMatch(score){
  if(matchSaved||!match)return;
  matchSaved=true;
@@ -294,9 +329,9 @@ function handleRoom(a){
  renderOnline();room.open();
 }
 function leaveOnline(message){clearMatchInput();resetTouch=null;cancelAnimationFrame(raf);match=null;closeRoom();matchKind='career';mode='online';roomStatus=message;renderOnline()}
-function sendAction(key){if(!match)return;if(matchKind==='online'&&!room?.host){if(!['shift','w','a','s','d','arrowup','arrowdown','arrowleft','arrowright'].includes(key))room?.send({type:'action',key})}else match.action(key)}
-function sendSpace(){if(matchKind==='online'&&!room?.host)room?.send({type:'space'});else match.space(performance.now())}
-function sendTap(index){if(matchKind==='online'&&!room?.host)room?.send({type:'tap-player',index});else match.tapPlayer(index)}
-function sendPointer(start,end,radius){if(matchKind==='online'&&!room?.host)room?.send({type:'pointer',start,end,radius});else match.pointerAction(start,end,radius)}
+function sendAction(key){if(!match||match.intro||match.highlight)return;if(matchKind==='online'&&!room?.host){if(!['shift','w','a','s','d','arrowup','arrowdown','arrowleft','arrowright'].includes(key))room?.send({type:'action',key})}else match.action(key)}
+function sendSpace(){if(!match||match.intro||match.highlight)return;if(matchKind==='online'&&!room?.host)room?.send({type:'space'});else match.space(performance.now())}
+function sendTap(index){if(!match||match.intro||match.highlight)return;if(matchKind==='online'&&!room?.host)room?.send({type:'tap-player',index});else match.tapPlayer(index)}
+function sendPointer(start,end,radius){if(!match||match.intro||match.highlight)return;if(matchKind==='online'&&!room?.host)room?.send({type:'pointer',start,end,radius});else match.pointerAction(start,end,radius)}
 if(state)tierView=readClub().tier;render();
 
