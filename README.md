@@ -54,3 +54,6 @@ Player movement, ball travel and AI decisions run at 72% of the previous simulat
 Corner crosses can be contested and headed clear; first-time headers have less power and accuracy, keepers can parry into play, and repeated AI corners use a short routine.
 
 Matches open with an animated preview of lineup-based win probabilities, estimated goals, shots and possession. Actual goal moments are replayed from a rolling match-state buffer; offline players may skip the replay. Goal kicks reset both teams into formation, with opponents outside the penalty area and center backs available as outlets.
+
+## Team tactics
+Off-ball attackers look for open pockets and clear passing lanes, with staggered forward runs, a nearby midfield outlet, and an overlapping fullback in balanced and high-press tactics. Center backs and a holding midfielder remain behind the ball. Defending teams use a zonal shape with one presser, one cover player and limited close marking; after a turnover, teammates sprint back into defensive shape. Both sides use the same AI challenge rules. Computer-controlled attackers need time to settle the ball after winning possession, shot quality depends on angle, distance and pressure, and defenders can block shots immediately after the kick.
