@@ -1,10 +1,10 @@
 // Cache only Touchline's own files. Network-first keeps updates fresh;
 // cached files allow a previously loaded solo game to open offline.
-const CACHE='touchline-shell-v23';
+const CACHE='touchline-shell-v24';
 const ROOT=new URL('./',self.location.href);
 const ASSETS=[
- './index.html','./style.css?v=13','./app.js?v=23','./manifest.webmanifest',
- './league.js?v=11','./match.js?v=23','./difficulty.js?v=1','./mobile.js?v=2',
+ './index.html','./style.css?v=13','./app.js?v=24','./manifest.webmanifest',
+ './league.js?v=11','./match.js?v=24','./difficulty.js?v=1','./mobile.js?v=3',
  './presentation.js?v=1','./dream.js?v=3','./online.js?v=7','./backup.js?v=1',
  './icons/touchline-192.png','./icons/touchline-512.png','./icons/touchline-maskable-512.png','./icons/apple-touch-icon.png'
 ];

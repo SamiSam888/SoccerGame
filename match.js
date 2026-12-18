@@ -4,7 +4,7 @@ import {HighlightBuffer,GOAL_REPLAY_SECONDS} from './presentation.js?v=1';
 const W=2540,H=1360,L=70,R=2470,T=58,B=1302,CX=1270,CY=680,GOAL=112;
 export const PITCH=Object.freeze({width:W,height:H,left:L,right:R,top:T,bottom:B,cx:CX,cy:CY,goal:GOAL});
 export const DOUBLE_TAP_MS=245;
-export const MATCH_PACE=.72; // player/ball/AI simulation speed; the match clock uses real time
+export const MATCH_PACE=.84; // player/ball/AI simulation speed; the match clock uses real time
 export const SHOT_TIMING_SECONDS=.94;
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 const vec=(x,y)=>{let d=Math.hypot(x,y)||1;return {x:x/d,y:y/d}};
@@ -162,31 +162,40 @@ export class SoccerMatch{
   let {owner}=this.spacePress;this.spacePress=null;
   if(!this.paused&&!this.ended&&!this.restart&&this.ball.owner===owner)this.action('pass');
  }
+ cameraBounds(size,max,axis){
+  // Touch users need the pitch to scroll beyond its edges. Otherwise a
+  // player at a touchline sits directly behind the bottom-corner controls.
+  if(this.touchHud){return axis==='x'?[L-size/2,R-size/2]:[T-size/2,B-size/2]}
+  return [0,Math.max(0,max-size)];
+ }
  setViewport(w,h,preserve=false){
   const c=this.camera,cx=c.x+c.w/2,cy=c.y+c.h/2;
   c.w=Math.min(w,W);c.h=Math.min(h,H);
-  if(preserve&&c.ready){c.x=clamp(cx-c.w/2,0,W-c.w);c.y=clamp(cy-c.h/2,0,H-c.h)}
+  if(preserve&&c.ready){c.x=clamp(cx-c.w/2,...this.cameraBounds(c.w,W,'x'));c.y=clamp(cy-c.h/2,...this.cameraBounds(c.h,H,'y'))}
   else{c.ready=false;this.updateCamera(0)}
  }
  updateCamera(dt){
   const c=this.camera,b=this.ball;
-  // Follow the live ball, including passes, opponents and loose balls.
-  // A small velocity look-ahead keeps the next action in view without
-  // snapping to the selected player when Switch is pressed.
+  // Mobile tracks the dribbler closely, then the ball during passes or
+  // opposing possession. Never jump to a distant player on Switch.
+  const touch=!!this.touchHud,carrier=touch&&b.owner?.side===this.user?b.owner:null;
+  const focus=carrier||b;
   const vx=b.owner?.vx??b.vx??0,vy=b.owner?.vy??b.vy??0;
-  const fx=b.x+clamp(vx*.22,-c.w*.14,c.w*.14),fy=b.y+clamp(vy*.22,-c.h*.14,c.h*.14);
-  if(!c.ready){c.x=clamp(fx-c.w/2,0,W-c.w);c.y=clamp(fy-c.h/2,0,H-c.h);c.ready=true;return}
+  const lead=carrier?.075:.22;
+  const fx=focus.x+clamp(vx*lead,-c.w*.14,c.w*.14),fy=focus.y+clamp(vy*lead,-c.h*.14,c.h*.14);
+  const xb=this.cameraBounds(c.w,W,'x'),yb=this.cameraBounds(c.h,H,'y');
+  if(!c.ready){c.x=clamp(fx-c.w/2,...xb);c.y=clamp(fy-c.h/2,...yb);c.ready=true;return}
   const elapsed=clamp(dt,0,.075);
-  const follow=(origin,size,max,focus,ball)=>{
-   const center=origin+size/2,offset=focus-center;
-   const outside=ball<origin+size*.13||ball>origin+size*.87;
-   const alpha=1-Math.exp(-elapsed*(outside?5.6:3.4));
-   const dead=size*(outside?.025:.105);
-   const target=clamp(origin+Math.sign(offset)*Math.max(0,Math.abs(offset)-dead),0,max-size);
-   const limit=size*(outside?1.9:.90)*elapsed;
-   return clamp(origin+clamp((target-origin)*alpha,-limit,limit),0,max-size);
+  const follow=(origin,size,bounds,aim,point)=>{
+   const center=origin+size/2,offset=aim-center;
+   const outside=point<origin+size*(touch?.23:.13)||point>origin+size*(touch?.77:.87);
+   const alpha=1-Math.exp(-elapsed*(touch?(outside?9:6.5):(outside?5.6:3.4)));
+   const dead=size*(touch?(carrier?0:.025):(outside?.025:.105));
+   const target=clamp(origin+Math.sign(offset)*Math.max(0,Math.abs(offset)-dead),...bounds);
+   const limit=size*(touch?(outside?2.8:1.65):(outside?1.9:.90))*elapsed;
+   return clamp(origin+clamp((target-origin)*alpha,-limit,limit),...bounds);
   };
-  c.x=follow(c.x,c.w,W,fx,b.x);c.y=follow(c.y,c.h,H,fy,b.y);
+  c.x=follow(c.x,c.w,xb,fx,focus.x);c.y=follow(c.y,c.h,yb,fy,focus.y);
  }
  targetAt(point,radius=29){const carrier=this.ball.owner?.side===this.user?this.ball.owner:this.current();return this.ownPlayers(this.user).filter(p=>p!==carrier).map(p=>({p,d:Math.hypot(p.x-point.x,p.y-4-point.y)})).filter(t=>t.d<radius).sort((a,b)=>a.d-b.d)[0]?.p}
  // A direct player tap always means pass, even beside the goal or
@@ -254,7 +263,7 @@ export class SoccerMatch{
  kick(p,x,y,speed,kind,target=null){let b=this.ball;
   const piece=this.piece?.type;
   b.delivery=piece==='Corner'&&kind==='pass'&&target&&dist(p,target)<235?'Short corner':piece;
-  this.piece=null;b.over=false;b.header=false;b.kicker=p;p.headerUntil=0;
+  this.piece=null;b.over=false;b.header=false;b.keeperMissed=false;b.kicker=p;p.headerUntil=0;
   let v=kind==='pass'?vec(x-p.x,y-p.y):vec(x-b.x,y-b.y);b.owner=null;b.x=p.x+v.x*13;b.y=p.y+v.y*13;b.vx=v.x*speed;b.vy=v.y*speed;b.lock=.21;b.passer=kind==='pass'?p:null;
   if(b.passer){
    b.x=p.x;b.y=p.y;
@@ -522,25 +531,27 @@ export class SoccerMatch{
    p.tx=goal+d*clamp(x,45,len-42);p.ty=clamp(y,T+45,B-45);
   }
  }
+ weakKeeper(side){return this.multiplayer||side!==this.user}
  ai(p,dt){
   const b=this.ball,d=this.dir(p.side),has=b.owner===p,opp=b.owner&&b.owner.side!==p.side,assist=this.opponentAssist(p.side);
   if(p.slot==='GK'){
+   const weaker=this.weakKeeper(p.side);
    let gx=this.goalX(1-p.side),target={x:gx+d*20,y:clamp(CY+(b.y-CY)*(.28+.24*clamp(1-Math.abs(b.x-gx)/650,0,1)),CY-GOAL+19,CY+GOAL-19)};
    if(has){if(p.think<=0)this.pass(p);return}
    if(b.kind==='shot'&&b.last!==p.side&&b.vx*d<0){
     const eta=(p.x-b.x)/b.vx;
     const aim=clamp(b.y+b.vy*eta,CY-GOAL-12,CY+GOAL+12);
-    if(eta>0&&eta<.255+(p.ovr-70)*.002-assist.keeperSaveDelta*.35&&Math.abs(aim-p.y)>12&&!(p.dive>0)){
+    if(eta>0&&eta<(weaker?.185:.255)+(p.ovr-70)*.002-assist.keeperSaveDelta*.35&&Math.abs(aim-p.y)>12&&!(p.dive>0)){
      p.dive=.46;p.diveDir=Math.sign(aim-p.y);
     }
     if(p.dive>0){
-     p.vx=0;p.vy=clamp((aim-p.y)/dt,-360*assist.cpuSpeed,360*assist.cpuSpeed);
+     p.vx=0;p.vy=clamp((aim-p.y)/dt,-(weaker?265:360)*assist.cpuSpeed,(weaker?265:360)*assist.cpuSpeed);
      p.y+=p.vy*dt;return;
     }
    }
    if(Math.abs(b.x-gx)<82&&Math.abs(b.y-CY)<125&&!b.owner){target={x:b.x,y:b.y}}
    else if(opp&&Math.abs(b.x-gx)<60&&Math.abs(b.y-CY)<95){target={x:b.x,y:b.y};if(dist(p,b.owner)<20)this.tackle(p)}
-   this.move(p,target.x-p.x,target.y-p.y,dt,true);return;
+   this.move(p,target.x-p.x,target.y-p.y,dt,true,weaker?.85:1);return;
   }
   if(has){
    const tactic=this.tactic(p.side),profile=tacticProfile(tactic),possession=tactic==='Possession',wingPlay=tactic==='Wing play',central=tactic==='Central attack',counter=tactic==='Counterattack';
@@ -678,6 +689,7 @@ export class SoccerMatch{
  }
  keeperContact(ox,oy){
   const b=this.ball,k=this.ownPlayers(1-b.last)[0],line=this.goalX(b.last);
+  if(b.keeperMissed)return false;
   const dx=b.x-ox,dy=b.y-oy;
   const end=dx?clamp((line-ox)/dx,0,1):1;
   const vx=dx-(k.x-k.prevX),vy=dy-(k.y-k.prevY);
@@ -686,8 +698,16 @@ export class SoccerMatch{
   const gap=Math.hypot(ox-k.prevX+vx*t,oy-k.prevY+vy*t);
   const keeperDelta=this.isHuman(k.side)?this.userAssist(k.side).keeperReachDelta:-this.opponentAssist(k.side).keeperReachDelta;
   const saveDelta=this.isHuman(k.side)?this.userAssist(k.side).keeperSaveDelta:-this.opponentAssist(k.side).keeperSaveDelta;
-  const reach=17+(k.ovr-72)*.29+(k.dive>0?11:0)+keeperDelta;
+  const weaker=this.weakKeeper(k.side);
+  const reach=(weaker?14:17)+(k.ovr-72)*.29+(k.dive>0?(weaker?7:11):0)+keeperDelta;
   if(gap>reach)return false;
+  // Contact no longer guarantees a save by the opposing keeper.
+  // Only one attempt per shot: no reroll on every overlapping frame.
+  if(weaker){
+   const speed=Math.hypot(b.vx,b.vy);
+   const chance=clamp(.95-.42*Math.pow(gap/reach,1.3)+(k.ovr-75)*.003-Math.max(0,speed-650)*.00038+(b.header?.10:0)+saveDelta*.75,.28,.97);
+   if(this.random()>=chance){b.keeperMissed=true;return false}
+  }
   this.stats[k.side].saves++;
   const name=k.name.split(' ').at(-1);
   if(this.random()<clamp(.76-gap*.021+(k.ovr-75)*.008-(Math.hypot(b.vx,b.vy)-600)*.0008+(b.header?.17:0)+saveDelta,.13,.95)){
@@ -881,7 +901,9 @@ export class SoccerMatch{
 }
 function rounded(ctx,x,y,w,h,r){ctx.beginPath();ctx.roundRect(x,y,w,h,r);ctx.fill()}
 export function renderMatch(ctx,m){
- let cam=m.camera;ctx.clearRect(0,0,cam.w,cam.h);ctx.save();ctx.translate(-cam.x,-cam.y);ctx.fillStyle='#101c24';ctx.fillRect(0,0,W,H);
+ let cam=m.camera;ctx.clearRect(0,0,cam.w,cam.h);ctx.save();ctx.translate(-cam.x,-cam.y);ctx.fillStyle='#101c24';ctx.fillRect(cam.x,cam.y,cam.w,cam.h);
+ // The mobile camera can reveal extra stadium space outside the pitch.
+ ctx.fillStyle='#17282f';ctx.fillRect(-cam.w,T-20,W+cam.w*2,B-T+40);
  // Small, procedurally drawn stands and spectators; no imported game assets.
  for(let side of [0,1]){let y=side?B+12:6;if(y+40<cam.y||y>cam.y+cam.h)continue;ctx.fillStyle='#24333b';ctx.fillRect(30,y,W-60,40);for(let r=0;r<4;r++){ctx.fillStyle='#14272f';ctx.fillRect(30,y+r*10+8,W-60,2);for(let i=Math.max(0,Math.floor((cam.x-40)/7));i<Math.min((W-70)/7,Math.ceil((cam.x+cam.w-30)/7));i++){let v=(i*73+r*39+side*21)%17;if(v<13){ctx.fillStyle=['#788990','#c5b791','#435860','#a7aeb1',m.clubs[i%2].color][v%5];ctx.fillRect(35+i*7,y+r*10+2,4,5)}}}}
  ctx.fillStyle='#10272b';ctx.fillRect(L-16,T-12,R-L+32,B-T+24);

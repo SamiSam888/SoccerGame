@@ -7,11 +7,11 @@ export function joystickVector(dx,dy,radius){
  const travel=Math.min(distance,limit),ux=dx/distance,uy=dy/distance;
  return {x:ux*amount,y:uy*amount,knobX:ux*travel,knobY:uy*travel};
 }
-// Choose a wider camera without stretching the turf or the players. A tall display
-// sees nearly the whole pitch vertically; a rotated phone sees more of both halves.
+// Zoom the touch camera 12% closer without stretching the turf or players.
+// Aspect ratio remains consistent in portrait and landscape.
 export function mobileViewport(width,height,pitchWidth=2540,pitchHeight=1360){
  const aspect=Math.max(1,width)/Math.max(1,height);
- const h=Math.max(1,Math.min(pitchHeight,pitchWidth/aspect,Math.max(740,height/.58)));
+ const h=Math.max(1,Math.min(pitchHeight,pitchWidth/aspect,Math.max(740,height/.58))*.88);
  return {w:Math.max(1,Math.min(pitchWidth,Math.round(h*aspect))),h:Math.round(h)};
 }
 

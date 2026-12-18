@@ -4,13 +4,13 @@ import {clubs} from './league.js';
 import {SoccerMatch,MATCH_PACE,SHOT_TIMING_SECONDS,PITCH} from './match.js';
 import {snapshot,applySnapshot,applyInput} from './online.js';
 const match=(multiplayer=false)=>{const [h,a]=clubs();return new SoccerMatch(h,a,h.id,{multiplayer,random:()=>.5})};
-test('player and ball simulation is slower without extending the match clock',()=>{
+test('player and ball simulation uses the new faster pace without extending the match clock',()=>{
  const m=match(),p=m.current(),x=p.x;
  m.setStick(1,0);m.step(.05);
  const speed=p.vx;
  assert(Math.abs((p.x-x)/speed-.05*MATCH_PACE)<1e-8);
  assert.equal(m.elapsed,.05);
- assert.equal(MATCH_PACE,.72);
+ assert.equal(MATCH_PACE,.84);
  m.clearInput();m.action('shoot');m.step(.05);
  assert(Math.abs(m.meter.progress-.05/SHOT_TIMING_SECONDS)<1e-8);
 });

@@ -1,10 +1,10 @@
 import {makeBackup,readBackup,writeBackup,MAX_BACKUP_BYTES} from './backup.js?v=1';
 import {DIFFICULTIES,DEFAULT_DIFFICULTY,loadDifficulty,saveDifficulty,validDifficulty} from './difficulty.js?v=1';
 import {TIERS,FORMATIONS,role,clubs,newCareer,club,table,lineup,teamPower,fixtures,nextFixture,maxWeeks,advance,rollover,sell,funding,upgradeAuctions,auctionStatus,auctionReserved,pendingSignings,placeBid,academyPlayers,promote,reprice,TACTICS,tacticProfile,upgradeTactics,replaceLineup,reshapeLineup,canPlay,positionFit,fitLabel} from './league.js?v=11';
-import {SoccerMatch,renderMatch} from './match.js?v=23';
+import {SoccerMatch,renderMatch} from './match.js?v=24';
 import {INTRO_SECONDS,GOAL_REPLAY_SECONDS,projectMatch,replayView} from './presentation.js?v=1';
-import {PITCH} from './match.js?v=23';
-import {joystickVector,mobileViewport,visibleViewport,viewportNeedsReset} from './mobile.js?v=2';
+import {PITCH} from './match.js?v=24';
+import {joystickVector,mobileViewport,visibleViewport,viewportNeedsReset} from './mobile.js?v=3';
 import {loadDream,saveDream,opponent,reward,scout,claim,train,release,xpNeeded,usedPlayers} from './dream.js?v=3';
 import {Room,roomCode,cleanCode,safeTeam,snapshot,applySnapshot,applyInput,movementKeys} from './online.js?v=7';
 const app=document.querySelector('#app'),KEY='touchline-career-v1';
@@ -289,7 +289,7 @@ function launchMatch(h,a,user,kind){
   const signature=[touch,size.w,size.h,width,height].join(':');
   if(signature===lastSize)return;const changed=!!lastSize;lastSize=signature;
   if(changed&&reset){clearMatchInput();pointer=null;match.aim=null}
-  canvas.width=size.w;canvas.height=size.h;match.setViewport(size.w,size.h,changed&&!reset&&touch);match.touchHud=touch;
+  canvas.width=size.w;canvas.height=size.h;match.touchHud=touch;match.setViewport(size.w,size.h,changed&&!reset&&touch);
   if(touch){
    const bottom=parseFloat(getComputedStyle(view).getPropertyValue('--safe-bottom'))||0;
    match.touchSafeBottom=bottom*size.h/Math.max(1,height);

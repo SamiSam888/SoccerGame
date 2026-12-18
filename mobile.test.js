@@ -16,7 +16,8 @@ test('mobile camera fills phone screen, bounds and aspect remain valid',()=>{
  for(const [w,h] of [[390,844],[844,390],[320,568],[568,320],[1024,768]]){
   const c=mobileViewport(w,h);assert(c.w<=2540&&c.h<=1360);
   assert(Math.abs(c.w/c.h-w/h)<.005);
-  assert(c.w*c.h>(w<h?730*690:1040*650));
+  const oldHeight=Math.min(1360,2540/(w/h),Math.max(740,h/.58));
+  assert(Math.abs(c.h-oldHeight*.88)<1,'12% closer than previous mobile view');
  }
 });
 test('stick controls player at proportional speed; keyboard still takes precedence',()=>{
