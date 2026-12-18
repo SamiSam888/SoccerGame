@@ -361,3 +361,6 @@ body:has(.match-view.is-touch){overflow:hidden;overscroll-behavior:none}
 .management-footer .btn{width:auto;flex:1;min-width:0}
 @media(max-width:1000px){.squad-manager{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:390px){.team-pitch .slot{width:18%;min-width:46px}}
+/* Keep absolutely positioned lineup buttons centered while the pointer is down.
+   The generic button press translation would otherwise move the hit target. */
+button.team-slot:not(:disabled):active{transform:translate(-50%,-50%);filter:brightness(1.18)}
