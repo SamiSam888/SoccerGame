@@ -364,3 +364,15 @@ body:has(.match-view.is-touch){overflow:hidden;overscroll-behavior:none}
 /* Keep absolutely positioned lineup buttons centered while the pointer is down.
    The generic button press translation would otherwise move the hit target. */
 button.team-slot:not(:disabled):active{transform:translate(-50%,-50%);filter:brightness(1.18)}
+
+/* Offline difficulty — visible beside Play match, and adjustable while paused. */
+.difficulty-picker{max-width:390px;margin:13px 0 17px;display:grid;gap:7px}
+.difficulty-label,.pause-difficulty label{font-size:12px;font-weight:800;color:var(--muted)}
+.difficulty-options{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;padding:4px;background:#0e1c28;border:1px solid #304453;border-radius:10px}
+.difficulty-options button{border:1px solid transparent;border-radius:7px;background:transparent;color:#b7c5cf;font-weight:800;font-size:14px;min-height:39px;cursor:pointer}
+.difficulty-options button.active{background:#b6e989;color:#142719;border-color:#d2f2b5}
+.difficulty-options button:focus-visible{outline:2px solid #fff;outline-offset:2px}
+.difficulty-picker small,.pause-difficulty small{color:var(--muted);font-size:12px;line-height:1.35}
+.pause-difficulty{display:grid;grid-template-columns:1fr minmax(105px,155px);gap:6px 10px;align-items:center;border:1px solid #304453;border-radius:9px;padding:9px 12px;margin-bottom:10px}
+.pause-difficulty select{width:100%;min-height:35px;padding:5px 9px}
+.pause-difficulty small{grid-column:1/-1}
