@@ -17,7 +17,7 @@ Open http://localhost:8000. Alternatively publish the repository root with GitHu
 - Z: through pass
 - Q: switch player
 - Esc or P: pause
-- Tap/click a teammate to pass or select on defense. Tap the attacking goal or swipe toward it to aim a shot. Touch controls are available on mobile devices.
+- Tap/click a teammate to pass. Use Switch to change selected players on defense. Tap the attacking goal or swipe toward it to aim a shot. Touch controls are available on mobile devices.
 
 Matches last four real minutes with a extra-large, horizontally and vertically scrolling pitch, with halftime, side changes, goals, keeper saves, corners, throw-ins and goal kicks. Build your starting XI, choose four formations and three team strategies, sign or sell players, and play or simulate every round. At season end, three clubs move each way between adjacent divisions. Teams play home and away in a single table per tier. Generated player names, ratings, wages (informational only), club colors, crests, budgets, fixtures, and the promotion system are fictional game data. The game is not affiliated with MLS, USL, or any clubs.
 
@@ -45,3 +45,6 @@ Rooms use PeerJS (pinned client 1.5.5) and its public cloud signaling service; t
 
 ## Mobile controls
 On a phone or touch device, matches use a full-viewport pitch, a compact score/clock, an analog left-thumb joystick, and floating Pass/Tackle, Shoot, Switch and Sprint buttons. Drag the joystick in any direction; dragging farther increases movement speed and releasing centers it. Hold Sprint with your other thumb. Tap Shoot a second time in the green timing zone. Rotate your phone to landscape for a wider view of the field. Keyboard controls are unchanged on desktop; append `?touch=1` to the game URL to use the touch HUD on a computer.
+
+## Match tempo and selection
+Player movement, ball travel and AI decisions run at 72% of the previous simulation speed; the five-minute match clock is unchanged. A player stays selected until your team receives possession with another player or you tap Switch (Q). A pass in flight does not change control; if it is intercepted, your current player stays selected. The camera follows that player using a dead zone and bounded smooth panning, with a ball-direction indicator when the ball leaves the screen. The timed shot meter now gives 0.94 seconds before it automatically completes.

@@ -12,13 +12,13 @@ test('defensive tackle grants possession; goalkeeper and AI remain finite',()=>{
 test('space single tap passes, double tap shoots, and does not pass first',()=>{
  const c=clubs();let m=new SoccerMatch(c[0],c[1],c[0].id,{random:()=>.5});
  m.space(100);assert.equal(m.stats[0].passes,0);m.flushSpace(100+DOUBLE_TAP_MS);assert.equal(m.stats[0].passes,1);
- m.kickoff(0);m.space(1000);m.space(1100);m.flushSpace(1500);assert.equal(m.stats[0].shots,1);assert.equal(m.stats[0].passes,1);assert.equal(m.ball.kind,'shot');
+ m.kickoff(0);m.space(1000);m.space(1100);m.flushSpace(1500);assert(m.meter);assert.equal(m.stats[0].shots,0);assert.equal(m.stats[0].passes,1);m.meter.progress=m.meter.center;m.space(1550);assert.equal(m.stats[0].shots,1);assert.equal(m.ball.kind,'shot');
 });
 test('tap teammate selects exact pass recipient with reception assist; tap goal aims a shot',()=>{
  const c=clubs(),m=new SoccerMatch(c[0],c[1],c[0].id,{random:()=>.5});
- let q=m.ownPlayers(0)[5];assert(m.pointerAction(q,q));assert.equal(m.ball.target,q);assert.equal(m.current(),q);assert.equal(m.stats[0].passes,1);
- m.kickoff(0);let spot={x:PITCH.right,y:PITCH.cy-PITCH.goal+12};assert(m.pointerAction(spot,spot));assert.equal(m.ball.kind,'shot');assert(m.ball.vy<0);
- m.kickoff(0);let p=m.current(),end={x:p.x+120,y:p.y+20};assert(m.pointerAction({x:p.x,y:p.y},end));assert.equal(m.ball.kind,'shot');
+ let q=m.ownPlayers(0)[5],passer=m.current();assert(m.pointerAction(q,q));assert.equal(m.ball.target,q);assert.equal(m.current(),passer);assert.equal(m.stats[0].passes,1);m.give(q);assert.equal(m.current(),q);
+ m.kickoff(0);let spot={x:PITCH.right,y:PITCH.cy-PITCH.goal+12};assert(m.pointerAction(spot,spot));assert(m.meter);m.meter.progress=m.meter.center;m.finishShot();assert.equal(m.ball.kind,'shot');assert(m.ball.vy<0);
+ m.kickoff(0);let p=m.current(),end={x:p.x+120,y:p.y+20};assert(m.pointerAction({x:p.x,y:p.y},end));assert(m.meter);m.meter.progress=m.meter.center;m.finishShot();assert.equal(m.ball.kind,'shot');
 });
 test('camera scrolls across larger pitch and always clamps to world',()=>{
  const c=clubs(),m=new SoccerMatch(c[0],c[1],c[0].id);assert(PITCH.right-PITCH.left>=1900);assert(PITCH.bottom-PITCH.top>=900);m.setViewport(730,690);let p=m.current(),before=m.camera.x;
@@ -26,8 +26,9 @@ test('camera scrolls across larger pitch and always clamps to world',()=>{
  assert(m.camera.x>before);assert(m.camera.x<=PITCH.width-m.camera.w);assert(m.camera.y<=PITCH.height-m.camera.h);
  p.x=PITCH.left+6;p.y=PITCH.top+6;m.ball.x=p.x;m.ball.y=p.y;for(let i=0;i<120;i++)m.updateCamera(.03);assert(m.camera.x>=0);assert(m.camera.x<before);
 });
-test('user gains control window and has a pace advantage over equivalent opponent',()=>{
+test('possession protection and equal-speed movement for equal player attributes',()=>{
  const c=clubs(),m=new SoccerMatch(c[0],c[1],c[0].id,{random:()=>.1});
  const p=m.current(),o=m.nearest(1,p);o.x=p.x+5;o.y=p.y;o.think=0;const shield=p.shield;assert(shield>=1.25);m.tackle(o);assert.equal(m.ball.owner,p);
- p.pace=o.pace=75;p.slot=o.slot='CM';p.energy=o.energy=100;o.x=400;p.x=400;p.y=100;o.y=150;m.move(p,1*100,0,.05);m.move(o,100,0,.05);assert(p.x-400>o.x-400);
+ p.pace=o.pace=75;p.ovr=o.ovr=75;p.slot=o.slot='CM';p.energy=o.energy=100;m.ball.owner=null;o.x=400;p.x=400;p.y=100;o.y=150;m.move(p,100,0,.05);m.move(o,100,0,.05);assert(Math.abs(p.x-o.x)<1e-9);
 });
+

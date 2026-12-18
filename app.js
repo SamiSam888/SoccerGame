@@ -1,8 +1,8 @@
 import {TIERS,FORMATIONS,role,clubs,newCareer,club,table,lineup,teamPower,fixtures,nextFixture,maxWeeks,advance,rollover,sign,sell,funding,academyPlayers,promote,reprice} from './league.js?v=9';
-import {SoccerMatch,renderMatch} from './match.js?v=14';
+import {SoccerMatch,renderMatch} from './match.js?v=15';
 import {joystickVector,mobileViewport} from './mobile.js?v=1';
 import {loadDream,saveDream,opponent,reward,scout,claim,train,release,xpNeeded,usedPlayers} from './dream.js?v=1';
-import {Room,roomCode,cleanCode,safeTeam,snapshot,applySnapshot,applyInput,movementKeys} from './online.js?v=2';
+import {Room,roomCode,cleanCode,safeTeam,snapshot,applySnapshot,applyInput,movementKeys} from './online.js?v=3';
 const app=document.querySelector('#app'),KEY='touchline-career-v1';
 let mode='career',dream=loadDream(),dreamTab='team',dreamSlot=null,room=null,roomStatus='',roomJoin='',roomTeam='dream',matchKind='career',rewardSummary=null,onlineDream=false,onlineLast=0,onlineSent=0,remoteInputAt=0,halfAt=0,onlineStartAt=0;
 let resetTouch=null;

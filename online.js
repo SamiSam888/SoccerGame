@@ -83,8 +83,8 @@ const pfields=['x','y','vx','vy','energy','face','shield','anim','phase','dive',
 const bfields=['x','y','vx','vy','lock','last','kind','delivery','over','decel','roll'];
 export function snapshot(m){
  const idx=p=>p?m.players.indexOf(p):-1;
- const remote=m.controls[1];
- return {type:'state',players:m.players.map(p=>pfields.map(k=>p[k]??0)),ball:bfields.map(k=>m.ball[k]??null),owner:idx(m.ball.owner),target:idx(m.ball.target),score:[...m.score],elapsed:m.elapsed,half:m.half,tick:m.tick,flash:m.flash,event:m.event,stats:m.stats.map(s=>({...s})),active:idx(m.ball.owner?.side===1?m.ball.owner:remote?.active),ended:m.ended,paused:m.paused,piece:m.piece?.type??null,meter:m.meter?.player.side===1?{center:m.meter.center,width:m.meter.width,progress:m.meter.progress,player:idx(m.meter.player)}:null};
+ const remote=m.multiplayer?m.withControl(1,()=>m.current()):m.controls[1]?.active;
+ return {type:'state',players:m.players.map(p=>pfields.map(k=>p[k]??0)),ball:bfields.map(k=>m.ball[k]??null),owner:idx(m.ball.owner),target:idx(m.ball.target),score:[...m.score],elapsed:m.elapsed,half:m.half,tick:m.tick,flash:m.flash,event:m.event,stats:m.stats.map(s=>({...s})),active:idx(remote),ended:m.ended,paused:m.paused,piece:m.piece?.type??null,meter:m.meter?.player.side===1?{center:m.meter.center,width:m.meter.width,progress:m.meter.progress,player:idx(m.meter.player)}:null};
 }
 export function applySnapshot(m,s){
  if(!Array.isArray(s.players)||s.players.length!==22||!Array.isArray(s.ball)||!Array.isArray(s.score)||!s.stats?.length)return false;
@@ -92,7 +92,7 @@ export function applySnapshot(m,s){
  s.players.forEach((values,i)=>pfields.forEach((k,j)=>{if(Number.isFinite(values[j]))m.players[i][k]=values[j]}));
  bfields.forEach((k,j)=>{m.ball[k]=s.ball[j]});
  m.ball.owner=at(s.owner);m.ball.target=at(s.target);
- m.active=at(s.active)||m.nearest(1,m.ball);
+ m.active=at(s.active)||m.nearest(1,m.ball);m.seenPossession=m.possessionSerial;
  Object.assign(m,{score:s.score,elapsed:s.elapsed,half:s.half,tick:s.tick,flash:s.flash,event:String(s.event).slice(0,100),stats:s.stats,ended:!!s.ended,paused:!!s.paused,piece:s.piece?{type:s.piece}:null,meter:s.meter?{...s.meter,player:at(s.meter.player)}:null});
  return true;
 }
