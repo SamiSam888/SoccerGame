@@ -14,3 +14,15 @@ export function mobileViewport(width,height,pitchWidth=2540,pitchHeight=1360){
  const h=Math.max(1,Math.min(pitchHeight,pitchWidth/aspect,Math.max(740,height/.58)));
  return {w:Math.max(1,Math.min(pitchWidth,Math.round(h*aspect))),h:Math.round(h)};
 }
+
+// Safari's visual viewport excludes the browser chrome, and can be smaller
+// than the layout viewport when the toolbar or keyboard is visible.
+export function visibleViewport(innerWidth,innerHeight,visual){
+ const usable=visual&&Number.isFinite(visual.width)&&Number.isFinite(visual.height)&&Math.abs((visual.scale??1)-1)<.02;
+ return {width:Math.max(1,Math.floor(usable?visual.width:innerWidth)),height:Math.max(1,Math.floor(usable?visual.height:innerHeight)),
+  x:usable?Math.max(0,Math.round(visual.offsetLeft||0)):0,y:usable?Math.max(0,Math.round(visual.offsetTop||0)):0};
+}
+export function viewportNeedsReset(previous,next){
+ if(!previous)return false;
+ return (previous.width>previous.height)!==(next.width>next.height)||Math.abs(previous.width-next.width)>45;
+}

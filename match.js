@@ -162,7 +162,12 @@ export class SoccerMatch{
   let {owner}=this.spacePress;this.spacePress=null;
   if(!this.paused&&!this.ended&&!this.restart&&this.ball.owner===owner)this.action('pass');
  }
- setViewport(w,h){this.camera.w=Math.min(w,W);this.camera.h=Math.min(h,H);this.camera.ready=false;this.updateCamera(0)}
+ setViewport(w,h,preserve=false){
+  const c=this.camera,cx=c.x+c.w/2,cy=c.y+c.h/2;
+  c.w=Math.min(w,W);c.h=Math.min(h,H);
+  if(preserve&&c.ready){c.x=clamp(cx-c.w/2,0,W-c.w);c.y=clamp(cy-c.h/2,0,H-c.h)}
+  else{c.ready=false;this.updateCamera(0)}
+ }
  updateCamera(dt){
   const c=this.camera,b=this.ball;
   // Follow the live ball, including passes, opponents and loose balls.
@@ -919,12 +924,14 @@ export function renderMatch(ctx,m){
  ctx.restore();
  if(m.isReplay)return;
  // Screen-fixed tactical mini-map and off-screen attacking direction.
- let mw=m.touchHud?Math.min(220,cam.w*.30):188,mh=m.touchHud?mw*.20:37;
+ if(!m.touchHud||!m.hideTouchMap){
+ let mw=m.touchHud?Math.min(220,cam.w*.25):188,mh=m.touchHud?mw*.20:37;
  let mx=cam.w/2-mw/2,my=cam.h-mh-(m.touchHud?(m.touchSafeBottom||0)+15:10);
  ctx.fillStyle='#101e26dd';rounded(ctx,mx-6,my-5,mw+12,mh+10,5);ctx.strokeStyle='#a1c7bb77';ctx.strokeRect(mx,my,mw,mh);
  ctx.strokeStyle='#d9edb9cc';let rx=clamp((cam.x-L)/(R-L),0,1),ry=clamp((cam.y-T)/(B-T),0,1),rr=clamp((cam.x+cam.w-L)/(R-L),0,1),rb=clamp((cam.y+cam.h-T)/(B-T),0,1);ctx.strokeRect(mx+rx*mw,my+ry*mh,(rr-rx)*mw,(rb-ry)*mh);
  for(let p of m.players){ctx.fillStyle=p.side?color1:color0;ctx.fillRect(mx+(p.x-L)/(R-L)*mw,my+(p.y-T)/(B-T)*mh,3,3)}
  ctx.fillStyle='white';ctx.fillRect(mx+(b.x-L)/(R-L)*mw,my+(b.y-T)/(B-T)*mh,3,3);
+ }
  const bx=b.x-cam.x,by=b.y-cam.y;
  if(bx<0||bx>cam.w||by<0||by>cam.h){
   const x=clamp(bx,53,cam.w-53),y=clamp(by,75,cam.h-85);

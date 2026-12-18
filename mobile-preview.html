@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Touchline mobile layout preview</title>
+<style>
+body{background:#101822;color:#eef3e7;font:14px system-ui,sans-serif;margin:12px;display:grid;justify-items:center;gap:10px}
+header{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:center}
+button{color:inherit;background:#283b43;border:1px solid #52636a;border-radius:6px;padding:8px;cursor:pointer}
+button[aria-pressed=true]{background:#c8f36d;color:#101822}
+iframe{background:#101822;border:1px solid #6e8b83;border-radius:12px;width:390px;height:700px;max-width:100%;display:block}
+small{color:#a5b6b9;text-align:center}
+</style></head>
+<body><header><strong>Mobile layout preview</strong><button data-size="320,568">320 × 568</button><button data-size="390,700" aria-pressed="true">390 × 700</button><button data-size="844,340">844 × 340</button></header>
+<small>Developer check of narrow and short layouts; uses the same browser save. Do not advance a career unless you intend to.</small>
+<iframe id="game" title="Touchline mobile preview" src="./?touch=1&amp;preview=23"></iframe>
+<script>
+document.querySelectorAll('[data-size]').forEach(b=>b.addEventListener('click',()=>{
+const [w,h]=b.dataset.size.split(',');const frame=document.querySelector('#game');frame.style.width=w+'px';frame.style.height=h+'px';document.querySelectorAll('[data-size]').forEach(c=>c.setAttribute('aria-pressed',String(c===b)));}));
+</script></body></html>

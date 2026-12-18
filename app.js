@@ -1,12 +1,19 @@
+import {makeBackup,readBackup,writeBackup,MAX_BACKUP_BYTES} from './backup.js?v=1';
 import {DIFFICULTIES,DEFAULT_DIFFICULTY,loadDifficulty,saveDifficulty,validDifficulty} from './difficulty.js?v=1';
 import {TIERS,FORMATIONS,role,clubs,newCareer,club,table,lineup,teamPower,fixtures,nextFixture,maxWeeks,advance,rollover,sell,funding,upgradeAuctions,auctionStatus,auctionReserved,pendingSignings,placeBid,academyPlayers,promote,reprice,TACTICS,tacticProfile,upgradeTactics,replaceLineup,reshapeLineup,canPlay,positionFit,fitLabel} from './league.js?v=11';
-import {SoccerMatch,renderMatch} from './match.js?v=22';
+import {SoccerMatch,renderMatch} from './match.js?v=23';
 import {INTRO_SECONDS,GOAL_REPLAY_SECONDS,projectMatch,replayView} from './presentation.js?v=1';
-import {PITCH} from './match.js?v=22';
-import {joystickVector,mobileViewport} from './mobile.js?v=1';
+import {PITCH} from './match.js?v=23';
+import {joystickVector,mobileViewport,visibleViewport,viewportNeedsReset} from './mobile.js?v=2';
 import {loadDream,saveDream,opponent,reward,scout,claim,train,release,xpNeeded,usedPlayers} from './dream.js?v=3';
 import {Room,roomCode,cleanCode,safeTeam,snapshot,applySnapshot,applyInput,movementKeys} from './online.js?v=7';
 const app=document.querySelector('#app'),KEY='touchline-career-v1';
+let installPrompt=null,pendingBackup=null;
+const standalone=()=>matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
+window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();installPrompt=e});
+window.addEventListener('appinstalled',()=>{installPrompt=null;document.documentElement.classList.add('standalone-app')});
+document.documentElement.classList.toggle('standalone-app',standalone());
+if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));
 let mode='career',dream=loadDream(),dreamTab='team',dreamSlot=null,room=null,roomStatus='',roomJoin='',roomTeam='dream',matchKind='career',rewardSummary=null,onlineDream=false,onlineLast=0,onlineSent=0,remoteInputAt=0,halfAt=0,onlineStartAt=0;
 let resetTouch=null,matchSlot=null,matchIncoming=null,matchPanel='team',squadFilter='all',dreamFilter='all';
 let difficulty=DEFAULT_DIFFICULTY;try{difficulty=loadDifficulty(localStorage)}catch{}
@@ -18,6 +25,7 @@ const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(state))}catch{notice
 const money=n=>n>=1000?'$'+(n/1000).toFixed(2)+'m':'$'+n+'k';
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const brand=()=>'<div class="brand"><b class="brand-mark">T</b>TOUCH<span>LINE</span></div>';
+const appBrand=()=>'<div class="app-brand-row">'+brand()+'<button class="mobile-app-tools" data-action="app-menu" aria-label="Install app or manage saves">☰ <span>'+(standalone()?'App &amp; saves':'Install app')+'</span></button></div>';
 const crest=(c,size='')=>'<span class="crest '+size+'" style="--club:'+c.color+'">'+esc(c.short)+'</span>';
 const btn=(label,action,cls='')=>'<button class="btn '+cls+'" data-action="'+action+'">'+label+'</button>';
 const readClub=()=>club(state);
@@ -29,11 +37,11 @@ const tierTabs=(selected,action)=>'<div class="tabs">'+TIERS.map((t,i)=>'<button
 const headings={overview:'Club overview',squad:'Squad & tactics',table:'League standings',fixtures:'Match calendar',academy:'Youth academy',transfers:'Transfer auctions',history:'Career history'};
 const navs=[['overview','⌂','Clubhouse'],['squad','▣','Squad'],['table','≡','Standings'],['fixtures','▤','Fixtures'],['transfers','⇄','Transfers'],['academy','☆','Academy'],['history','◷','History']];
 function shell(content){
- let c=readClub();return '<div class="layout"><aside class="sidebar">'+brand()+modeNav()+'<div class="club-panel">'+crest(c)+'<div><div class="club-name">'+esc(c.name)+'</div><small>'+TIERS[c.tier]+'</small></div></div><nav class="nav">'+navs.map(([id,s,l])=>'<button data-action="nav:'+id+'" class="'+(page===id?'active':'')+'"><span class="sym">'+s+'</span>'+l+'</button>').join('')+'</nav><div class="bottom">'+btn('New career','reset','secondary small')+'</div><div class="sidebar-footer">Original football career game<br>v0.3 · Offline save</div></aside><main class="main"><div class="topbar"><div><div class="eyebrow">Season '+state.season+' / '+headings[page]+'</div><h2>'+esc(c.name)+'</h2></div><div class="stats-inline"><span class="tag">Week '+Math.min(state.week+1,maxWeeks(state))+'</span><span class="tag good"><strong>'+money(c.budget)+'</strong></span></div></div>'+(notice?'<div class="notice">'+esc(notice)+'</div>':'')+content+'</main></div>';
+ let c=readClub();return '<div class="layout"><aside class="sidebar">'+appBrand()+modeNav()+'<div class="club-panel">'+crest(c)+'<div><div class="club-name">'+esc(c.name)+'</div><small>'+TIERS[c.tier]+'</small></div></div><nav class="nav">'+navs.map(([id,s,l])=>'<button data-action="nav:'+id+'" class="'+(page===id?'active':'')+'"><span class="sym">'+s+'</span><span>'+l+'</span></button>').join('')+'<button class="mobile-more '+(['table','academy','history'].includes(page)?'active':'')+'" data-action="nav-more"><span class="sym">···</span><span>More</span></button></nav><div class="bottom">'+btn('New career','reset','secondary small')+'</div><div class="sidebar-footer">Original football career game<br>v0.3 · Offline save</div></aside><main class="main"><div class="topbar"><div><div class="eyebrow">Season '+state.season+' / '+headings[page]+'</div><h2>'+esc(c.name)+'</h2></div><div class="stats-inline"><span class="tag">Week '+Math.min(state.week+1,maxWeeks(state))+'</span><span class="tag good"><strong>'+money(c.budget)+'</strong></span></div></div>'+(notice?'<div class="notice">'+esc(notice)+'</div>':'')+content+'</main></div>';
 }
 function setup(){
  let options=clubs(),selected=options.find(c=>c.id===selection);
- app.innerHTML='<main class="setup">'+brand()+modeNav()+'<section class="setup-head"><div><div class="eyebrow">American soccer career</div><h1>Build your<br><span style="color:var(--green)">football legacy.</span></h1><p>Take control of a club. Play 11v11, build a squad and climb a connected three-division league pyramid.</p></div><div class="tag good">67 playable clubs</div></section><div class="toolbar">'+tierTabs(setupTier,'setup-tier')+'<input class="search" placeholder="Search clubs" id="club-search" value="'+esc(query)+'"></div><div class="club-grid" id="club-grid">'+setupCards(options)+'</div><div class="setup-footer"><div><div class="eyebrow">Selected club</div><strong>'+esc(selected.name)+'</strong> <small>'+TIERS[selected.tier]+'</small></div>'+btn('Start career  →','start')+'</div><p class="muted" style="font-size:11px;margin:12px 0">v0.3 · Fictional promotion rules and generated rosters. Not affiliated with MLS, USL or any club.</p></main>';
+ app.innerHTML='<main class="setup">'+appBrand()+modeNav()+'<section class="setup-head"><div><div class="eyebrow">American soccer career</div><h1>Build your<br><span style="color:var(--green)">football legacy.</span></h1><p>Take control of a club. Play 11v11, build a squad and climb a connected three-division league pyramid.</p></div><div class="tag good">67 playable clubs</div></section><div class="toolbar">'+tierTabs(setupTier,'setup-tier')+'<input class="search" placeholder="Search clubs" id="club-search" value="'+esc(query)+'"></div><div class="club-grid" id="club-grid">'+setupCards(options)+'</div><div class="setup-footer"><div><div class="eyebrow">Selected club</div><strong>'+esc(selected.name)+'</strong> <small>'+TIERS[selected.tier]+'</small></div>'+btn('Start career  →','start')+'</div><p class="muted" style="font-size:11px;margin:12px 0">v0.3 · Fictional promotion rules and generated rosters. Not affiliated with MLS, USL or any club.</p></main>';
  document.querySelector('#club-search').addEventListener('input',e=>{query=e.target.value;document.querySelector('#club-grid').innerHTML=setupCards(options)})
 }
 function setupCards(options){return options.filter(c=>(query?c.name.toLowerCase().includes(query.toLowerCase()):c.tier===setupTier)).map(c=>'<button data-action="club:'+c.id+'" class="club-select '+(selection===c.id?'selected':'')+'">'+crest(c)+'<div><div class="club-name">'+esc(c.name)+'</div><small>'+TIERS[c.tier]+' · '+Math.round(teamPower(c))+' OVR</small></div></button>').join('')||'<p class="muted">No matching clubs.</p>'}
@@ -123,8 +131,41 @@ function market(){
 function history(){return '<div class="toolbar"><h1 style="font-size:46px">Career history</h1>'+btn('New career','reset','secondary small')+'</div><div class="card">'+(state.history.length?state.history.map(h=>'<div class="line"><div><h3>'+h.year+' · '+TIERS[h.tier]+'</h3><small>MLS champion: '+esc(h.champion)+'</small></div><strong>#'+h.rank+' · '+h.pts+' pts</strong></div>').join(''):'<h2>Make history.</h2><p class="muted" style="margin-top:12px">Your completed seasons, final positions and champions will appear here.</p>')+'</div>'}
 function render(){if(mode==='dream'){renderDream();return}if(mode==='online'){renderOnline();return}if(!state){setup();return}app.innerHTML=shell(({overview,squad,table:standings,fixtures:calendar,transfers:market,academy,history}[page]||overview)());if(page==='squad'){document.querySelector('#formation').onchange=e=>{reshapeLineup(readClub(),e.target.value);chosenSlot=null;save();render()};document.querySelector('#tactic').onchange=e=>{readClub().tactic=e.target.value;save();render()}}}
 function modal(title,body,actions){let old=document.querySelector('.modal-back');if(old)old.remove();let el=document.createElement('div');el.className='modal-back';el.innerHTML='<div class="modal" role="dialog" aria-modal="true"><h2>'+title+'</h2>'+body+'<div class="actions">'+actions+'</div></div>';app.append(el)}
+function openAppMenu(){
+ const already=standalone(),iphone=/iPhone|iPad|iPod/.test(navigator.userAgent);
+ const guide=already?'<p class="app-installed">Touchline is running as a home-screen app.</p>':iphone?'<p>Open this site in Safari. Tap Share, then Add to Home Screen, enable Open as Web App and tap Add. Launch Touchline from its new icon.</p>':'<p>Open Touchline in your phone browser and choose Add to Home Screen or Install app from its menu.</p>';
+ modal('App &amp; saves',guide+(!already&&installPrompt?'<div class="app-menu-actions">'+btn('Install Touchline','install-app')+'</div>':'')+'<div class="save-tools"><h3>Transfer your save</h3><p>Some browsers keep home-screen app saves separate. Export before installing, then import in the app if your progress is missing.</p><div class="app-menu-actions">'+btn('Export saves','export-save','secondary')+'<label class="btn secondary import-label" for="import-save-file">Import saves</label><input type="file" id="import-save-file" accept=".json,application/json" hidden></div></div>',btn('Close','close','secondary'));
+ const file=document.querySelector('#import-save-file');
+ file.onchange=async()=>{
+  const chosen=file.files?.[0];if(!chosen)return;
+  try{
+   if(chosen.size>MAX_BACKUP_BYTES)throw Error('Backup is too large.');
+   pendingBackup=readBackup(await chosen.text());
+   modal('Restore saved progress?','<p>This will replace the saved modes included in this backup.</p><p>'+(pendingBackup.career?'Career: '+esc(club(pendingBackup.career).name)+' · Season '+pendingBackup.career.season+' · Week '+(pendingBackup.career.week+1)+'<br>':'')+(pendingBackup.dream?'Dream Squad: '+esc(pendingBackup.dream.club.name)+' · '+pendingBackup.dream.matches+' matches':'')+'</p>',btn('Cancel','cancel-restore','secondary')+btn('Restore saves','confirm-restore'));
+  }catch(e){pendingBackup=null;modal('Invalid backup','<p>Choose a Touchline save file exported from the game. Your current progress is unchanged.</p>',btn('Back','app-menu','secondary'))}
+ };
+}
+async function exportSaves(){
+ try{
+  const file=new File([makeBackup(state,dream,difficulty)],'touchline-save.json',{type:'application/json'});
+  if(typeof navigator.share==='function'&&navigator.canShare?.({files:[file]})){await navigator.share({files:[file],title:'Touchline save'});return}
+  const url=URL.createObjectURL(file),a=document.createElement('a');a.href=url;a.download=file.name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);
+ }catch(e){if(e.name!=='AbortError')modal('Save export unavailable','<p>Try opening Touchline directly in Safari, then export again.</p>',btn('Back','app-menu','secondary'))}
+}
 function handle(action){
  let [a,v]=action.split(':');notice='';
+ if(a==='app-menu'&&!match){pendingBackup=null;openAppMenu();return}
+ if(a==='install-app'&&!match&&installPrompt){const prompt=installPrompt;installPrompt=null;prompt.prompt().then(()=>prompt.userChoice).then(()=>openAppMenu()).catch(()=>openAppMenu());return}
+ if(a==='export-save'&&!match){exportSaves();return}
+ if(a==='cancel-restore'){pendingBackup=null;openAppMenu();return}
+ if(a==='confirm-restore'&&!match&&pendingBackup){
+  try{const data=pendingBackup;if(data.career){reprice(data.career);upgradeTactics(data.career);upgradeAuctions(data.career)}writeBackup(localStorage,data);
+   if(data.career)state=data.career;if(data.dream)dream=data.dream;difficulty=data.difficulty;
+   pendingBackup=null;mode='career';page='overview';transferTier=null;notice='Saved progress restored.';render();
+  }catch{pendingBackup=null;modal('Could not restore saves','<p>Browser storage could not save the backup. Your current progress has not been replaced.</p>',btn('Back','app-menu','secondary'))}return;
+ }
+ if(a==='nav-more'&&state&&!match){modal('Club menu','<div class="more-menu">'+[['table','League standings'],['academy','Youth academy'],['history','Career history']].map(([id,label])=>btn(label,'nav:'+id,'secondary')).join('')+btn('App &amp; saves','app-menu','secondary')+btn('New career','reset','danger')+'</div>',btn('Close','close','secondary'));return}
+ 
  if(a==='difficulty'&&validDifficulty(v)&&!match){setDifficulty(v);render();return}
  if(a==='mode'){closeRoom();mode=v;dreamSlot=null;render();return}
  if(a.startsWith('dream-')){handleDream(a,v);return}
@@ -207,7 +248,7 @@ function launchMatch(h,a,user,kind){
  const view=document.querySelector('.match-view'),joy=document.querySelector('#joystick'),knob=document.querySelector('#joystick-knob');
  view.classList.add('is-intro');
  const canvas=document.querySelector('#pitch'),ctx=canvas.getContext('2d'),touchQuery=matchMedia('(pointer: coarse), (max-width: 720px), (max-height: 520px) and (orientation: landscape)');
- let last=performance.now(),lastSize='',pointer=null,stickPointer=null,shownGoal=0;
+ let last=performance.now(),lastSize='',lastVisual=null,lastTouch=null,pointer=null,stickPointer=null,shownGoal=0;
  const actionButtons=[...document.querySelectorAll('[data-key]')];
  function moveStick(e){
   if(!match||match.paused||match.ended||stickPointer!==e.pointerId)return;
@@ -234,14 +275,26 @@ function launchMatch(h,a,user,kind){
   for(const name of ['pointerup','pointercancel','lostpointercapture'])b.addEventListener(name,e=>{if(b.dataset.pointer!==String(e.pointerId))return;delete b.dataset.pointer;b.classList.remove('held');match?.input.delete(k)});
  }
  function fit(){
-  const touch=touchQuery.matches||new URLSearchParams(location.search).get('touch')==='1';view.classList.toggle('is-touch',touch);
-  const width=canvas.clientWidth,height=canvas.clientHeight;
+  const touch=touchQuery.matches||new URLSearchParams(location.search).get('touch')==='1';
+  const visual=visibleViewport(window.innerWidth,window.innerHeight,window.visualViewport);
+  const reset=viewportNeedsReset(lastVisual,visual)||lastTouch!==null&&lastTouch!==touch;
+  if(touch!==lastTouch)view.classList.toggle('is-touch',touch);
+  if(touch&&(!lastVisual||Object.keys(visual).some(k=>visual[k]!==lastVisual[k])||lastTouch!==touch)){
+   view.style.setProperty('--visual-width',visual.width+'px');view.style.setProperty('--visual-height',visual.height+'px');
+   view.style.setProperty('--visual-x',visual.x+'px');view.style.setProperty('--visual-y',visual.y+'px');
+  }
+  lastVisual=visual;lastTouch=touch;
+  const width=canvas.clientWidth,height=canvas.clientHeight;if(!width||!height)return;
   const size=touch?mobileViewport(width,height):{w:1040,h:650};
   const signature=[touch,size.w,size.h,width,height].join(':');
   if(signature===lastSize)return;const changed=!!lastSize;lastSize=signature;
-  if(changed)clearMatchInput();
-  canvas.width=size.w;canvas.height=size.h;match.setViewport(size.w,size.h);match.touchHud=touch;
-  if(touch){const bottom=parseFloat(getComputedStyle(view).getPropertyValue('--safe-bottom'))||0;match.touchSafeBottom=bottom*size.h/Math.max(1,height)}
+  if(changed&&reset){clearMatchInput();pointer=null;match.aim=null}
+  canvas.width=size.w;canvas.height=size.h;match.setViewport(size.w,size.h,changed&&!reset&&touch);match.touchHud=touch;
+  if(touch){
+   const bottom=parseFloat(getComputedStyle(view).getPropertyValue('--safe-bottom'))||0;
+   match.touchSafeBottom=bottom*size.h/Math.max(1,height);
+   match.hideTouchMap=width<430||height<290;
+  }
  }
  fit();
  const point=e=>{let r=canvas.getBoundingClientRect(),c=match.camera;return {x:c.x+(e.clientX-r.left)/r.width*c.w,y:c.y+(e.clientY-r.top)/r.height*c.h}};
@@ -335,7 +388,9 @@ function clearMatchInput(){match?.clearInput();resetTouch?.()}
 function togglePause(){if(!match||match.intro||match.ended||matchKind==='online')return;match.paused=!match.paused;clearMatchInput();match.spacePress=null;match.aim=null;overlay()}
 function endMatch(){clearMatchInput();resetTouch=null;cancelAnimationFrame(raf);match=null;page='overview';if(matchKind==='online'){closeRoom();roomStatus='Match complete.'}matchKind='career';render()}
 window.addEventListener('keydown',e=>{if(!match)return;if(['SELECT','INPUT','TEXTAREA'].includes(e.target.tagName))return;if(match.intro||match.highlight)return;let k=e.key.toLowerCase();if(match.paused&&k!=='escape'&&k!=='p')return;if(['arrowup','arrowdown','arrowleft','arrowright','w','a','s','d','shift',' ','x','z','c','e','f','q','escape','p'].includes(k)){e.preventDefault();if(k==='escape'||k==='p'){if(!e.repeat)togglePause();return}if(k===' '){if(!e.repeat)sendSpace();return}match.input.add(k);if(!e.repeat)sendAction(k==='e'?'shoot':k==='f'?'pass':k)}})
-window.addEventListener('keyup',e=>match?.input.delete(e.key.toLowerCase()));window.addEventListener('blur',()=>{if(match&&!match.ended){clearMatchInput();match.spacePress=null;match.aim=null;if(matchKind!=='online'&&!match.intro&&!match.highlight){match.paused=true;overlay()}else if(room&&!room.host)room.send({type:'input',keys:[],stick:{x:0,y:0}})}});
+window.addEventListener('keyup',e=>match?.input.delete(e.key.toLowerCase()));
+function backgroundMatch(){if(match&&!match.ended){clearMatchInput();match.spacePress=null;match.aim=null;if(matchKind!=='online'&&!match.intro&&!match.highlight){match.paused=true;overlay()}else if(room&&!room.host)room.send({type:'input',keys:[],stick:{x:0,y:0}})}}
+window.addEventListener('blur',backgroundMatch);document.addEventListener('visibilitychange',()=>{if(document.hidden)backgroundMatch()});
 function completeMatch(score){
  if(matchSaved||!match)return;
  matchSaved=true;
@@ -346,7 +401,7 @@ function completeMatch(score){
  }
 }
 function rewardHtml(r){return '<div class="dream-reward"><strong>'+(r.gf>r.ga?'Victory':r.gf===r.ga?'Draw':'Defeat')+' rewards</strong><div>+'+r.coins+' coins · +'+r.scouts+' scout credits · +'+r.xp+' XP per used player</div>'+(r.upgraded.length?'<small>Improved: '+esc(r.upgraded.join(', '))+'</small>':'')+'</div>'}
-function modeShell(title,body){return '<main class="setup mode-page">'+brand()+modeNav()+'<div class="toolbar mode-title"><div><div class="eyebrow">Touchline</div><h1>'+title+'</h1></div></div>'+(notice?'<div class="notice">'+esc(notice)+'</div>':'')+body+'</main>'}
+function modeShell(title,body){return '<main class="setup mode-page">'+appBrand()+modeNav()+'<div class="toolbar mode-title"><div><div class="eyebrow">Touchline</div><h1>'+title+'</h1></div></div>'+(notice?'<div class="notice">'+esc(notice)+'</div>':'')+body+'</main>'}
 function playerCard(p,action,label,disabled=false){
  return '<div class="card dream-player"><div class="player-top"><div class="portrait">'+esc(p.pos)+'</div><div><h3>'+esc(p.name)+'</h3>'+playerSubtitle(p)+'<small>Potential '+p.potential+' · '+p.appearances+' matches</small></div><span class="rating">'+p.ovr+'</span></div><div class="attributes">'+[['PAC',p.pace],['PAS',p.pass],['SHO',p.shot],['DEF',p.def],['STA',p.stamina]].map(([k,v])=>'<span>'+k+'<strong>'+v+'</strong></span>').join('')+'</div><small>'+(p.ovr>=p.potential?'Maximum potential':p.xp+' / '+xpNeeded(p)+' XP')+'</small><progress value="'+(p.ovr>=p.potential?1:p.xp)+'" max="'+(p.ovr>=p.potential?1:xpNeeded(p))+'"></progress><button class="btn small" data-action="'+action+'" '+(disabled?'disabled':'')+'>'+label+'</button></div>';
 }

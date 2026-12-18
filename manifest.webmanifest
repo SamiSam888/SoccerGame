@@ -1,0 +1,16 @@
+{
+  "id": "./",
+  "name": "Touchline Soccer",
+  "short_name": "Touchline",
+  "description": "Play eleven-a-side soccer, manage your club and build a squad.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#101822",
+  "theme_color": "#101822",
+  "icons": [
+    { "src": "icons/touchline-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/touchline-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/touchline-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
