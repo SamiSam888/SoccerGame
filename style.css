@@ -101,7 +101,7 @@ body:has(.match-view.is-touch){overflow:hidden;overscroll-behavior:none}
 }
 .match-view.is-touch .joystick{
  position:absolute;left:calc(var(--safe-left) + 15px);bottom:calc(var(--safe-bottom) + 18px);
- width:clamp(112px,33vw,144px);height:auto;aspect-ratio:1;min-width:0;min-height:0;
+ width:clamp(104px,30vw,128px);height:auto;aspect-ratio:1;min-width:0;min-height:0;
  display:grid;place-items:center;padding:0;border-radius:50%;pointer-events:auto;touch-action:none;
  background:#0c212a70;border:2px solid #d7ead168;box-shadow:0 5px 15px #0b25294d,inset 0 0 0 7px #0d20262c;
 }
@@ -111,17 +111,17 @@ body:has(.match-view.is-touch){overflow:hidden;overscroll-behavior:none}
 .joystick.engaged .joystick-knob{background:#dbf7abd9;border-color:#f1ffcf}
 .match-view.is-touch .touch-actions{
  position:absolute;right:calc(var(--safe-right) + 14px);bottom:calc(var(--safe-bottom) + 15px);
- width:140px;height:146px;display:block;pointer-events:none;
+ width:132px;height:118px;display:block;pointer-events:none;
 }
 .match-view.is-touch .touch-actions button{
  position:absolute;pointer-events:auto;touch-action:none;display:grid;place-items:center;
  min-width:0;min-height:0;padding:0;border-radius:50%;font:800 11px/1 var(--font);letter-spacing:.01em;
- border:1.5px solid #e8f6d68c;background:#132a36a8;color:#fff;box-shadow:0 3px 8px #09253150;
+ border:1.5px solid #e8f6d68c;background:#132a368c;color:#fff;box-shadow:0 3px 8px #09253150;
 }
-.match-view.is-touch .touch-actions [data-key="shift"]{width:49px;height:49px;left:4px;top:7px}
-.match-view.is-touch .touch-actions [data-key="q"]{width:49px;height:49px;right:9px;top:0}
-.match-view.is-touch .touch-actions [data-key="pass"]{width:65px;height:65px;left:0;bottom:4px;background:#163f36c9;color:#e6f8df;border-color:#c9f0d5a3;font-size:12px}
-.match-view.is-touch .touch-actions [data-key="shoot"]{width:69px;height:69px;right:0;bottom:19px;background:#c8f36dcf;color:#172c1e;border-color:#f1ffe3ca;font-size:13px}
+.match-view.is-touch .touch-actions [data-key="shift"]{width:54px;height:44px;left:3px;top:0;border-radius:15px}
+.match-view.is-touch .touch-actions [data-key="q"]{width:54px;height:44px;right:3px;top:0;border-radius:15px}
+.match-view.is-touch .touch-actions [data-key="pass"]{width:60px;height:60px;left:0;bottom:0;background:#163f36ba;color:#e6f8df;border-color:#c9f0d5a3;font-size:12px}
+.match-view.is-touch .touch-actions [data-key="shoot"]{width:66px;height:66px;right:0;bottom:0;background:#c8f36dce;color:#172c1e;border-color:#f1ffe3ca;font-size:13px}
 .match-view.is-touch .touch-actions button.held{transform:scale(.93);filter:brightness(1.22);border-color:white}
 .match-view.is-touch .stadium:has(.match-overlay){z-index:10}
 .match-view.is-touch .match-overlay{padding:calc(var(--safe-top) + 10px) calc(var(--safe-right) + 12px) calc(var(--safe-bottom) + 10px) calc(var(--safe-left) + 12px)}
@@ -131,16 +131,16 @@ body:has(.match-view.is-touch){overflow:hidden;overscroll-behavior:none}
  .match-view.is-touch .scorebar{left:calc(var(--safe-left) + 9px);transform:none;max-width:calc(100% - var(--safe-left) - var(--safe-right) - 104px)}
 }
 @media(orientation:landscape){
- .match-view.is-touch .joystick{width:clamp(100px,31dvh,145px);bottom:calc(var(--safe-bottom) + 12px)}
+ .match-view.is-touch .joystick{width:clamp(94px,28dvh,128px);bottom:calc(var(--safe-bottom) + 12px)}
  .match-view.is-touch .touch-actions{bottom:calc(var(--safe-bottom) + 9px);right:calc(var(--safe-right) + 15px)}
  .match-view.is-touch #shot-meter{bottom:15%!important;width:min(38%,280px)!important}
 }
 @media(max-width:350px){
- .match-view.is-touch .touch-actions{transform:scale(.85);transform-origin:bottom right}
- .match-view.is-touch .joystick{width:106px}
+ .match-view.is-touch .touch-actions{right:calc(var(--safe-right) + 9px)}
+ .match-view.is-touch .joystick{width:100px;left:calc(var(--safe-left) + 9px)}
 }
 @media(max-height:330px) and (orientation:landscape){
- .match-view.is-touch .touch-actions{transform:scale(.82);transform-origin:bottom right}
+ .match-view.is-touch .touch-actions{bottom:calc(var(--safe-bottom) + 7px)}
 }
 
 
@@ -151,7 +151,7 @@ body:has(.match-view.is-touch){overflow:hidden;overscroll-behavior:none}
  pointer-events:none;z-index:3;user-select:none;
 }
 .match-view:not(.is-touch) .joystick{
- position:absolute;left:17px;bottom:16px;width:clamp(94px,15%,129px);height:auto;aspect-ratio:1;
+ position:absolute;left:17px;bottom:16px;width:clamp(94px,13%,118px);height:auto;aspect-ratio:1;
  min-width:0;min-height:0;display:grid;place-items:center;padding:0;
  border:2px solid #d7ead199;border-radius:50%;background:#0c212a80;
  box-shadow:0 4px 12px #0b25294d,inset 0 0 0 7px #0d20262c;
@@ -159,7 +159,7 @@ body:has(.match-view.is-touch){overflow:hidden;overscroll-behavior:none}
 }
 .match-view:not(.is-touch) .joystick.engaged{background:#0c212ab0;border-color:#d5f79bcc;cursor:grabbing}
 .match-view:not(.is-touch) .touch-actions{
- position:absolute;right:17px;bottom:15px;width:152px;height:142px;
+ position:absolute;right:17px;bottom:15px;width:140px;height:124px;
  display:block;pointer-events:none;
 }
 .match-view:not(.is-touch) .touch-actions button{
@@ -168,10 +168,10 @@ body:has(.match-view.is-touch){overflow:hidden;overscroll-behavior:none}
  background:#132a36bc;color:#fff;border:1.5px solid #e8f6d699;
  box-shadow:0 3px 8px #09253150;touch-action:none;
 }
-.match-view:not(.is-touch) .touch-actions [data-key="shift"]{width:49px;height:49px;left:5px;top:4px}
-.match-view:not(.is-touch) .touch-actions [data-key="q"]{width:49px;height:49px;right:9px;top:0}
-.match-view:not(.is-touch) .touch-actions [data-key="pass"]{width:68px;height:68px;left:0;bottom:0;background:#163f36d9;color:#e6f8df}
-.match-view:not(.is-touch) .touch-actions [data-key="shoot"]{width:72px;height:72px;right:0;bottom:12px;background:#c8f36de6;color:#172c1e}
+.match-view:not(.is-touch) .touch-actions [data-key="shift"]{width:58px;height:45px;left:3px;top:0;border-radius:15px}
+.match-view:not(.is-touch) .touch-actions [data-key="q"]{width:58px;height:45px;right:3px;top:0;border-radius:15px}
+.match-view:not(.is-touch) .touch-actions [data-key="pass"]{width:64px;height:64px;left:0;bottom:0;background:#163f36d9;color:#e6f8df}
+.match-view:not(.is-touch) .touch-actions [data-key="shoot"]{width:70px;height:70px;right:0;bottom:0;background:#c8f36de6;color:#172c1e}
 .match-view:not(.is-touch) .touch-actions button:hover{filter:brightness(1.18);border-color:#fff}
 .match-view:not(.is-touch) .touch-actions button.held{transform:scale(.94);filter:brightness(1.24)}
 .match-view .stadium:has(.match-overlay) .touch-controls{visibility:hidden;pointer-events:none}

@@ -80,7 +80,7 @@ export class Room{
  close(){if(this.closed)return;this.closed=true;clearTimeout(this.timer);try{this.conn?.close();this.peer?.destroy()}catch{}}
 }
 const pfields=['x','y','vx','vy','energy','face','shield','anim','phase','dive','diveDir'];
-const bfields=['x','y','vx','vy','lock','last','kind','delivery','over','decel','roll'];
+const bfields=['x','y','vx','vy','lock','last','kind','delivery','over','decel','roll','header'];
 export function snapshot(m){
  const idx=p=>p?m.players.indexOf(p):-1;
  const remote=m.multiplayer?m.withControl(1,()=>m.current()):m.controls[1]?.active;
@@ -102,9 +102,10 @@ export function applyInput(m,msg,now){
   if(msg.type==='input'&&Array.isArray(msg.keys)){m.clearInput();for(const k of msg.keys.slice(0,12))if(keys.has(k))m.input.add(k);if(Number.isFinite(msg.stick?.x)&&Number.isFinite(msg.stick?.y))m.setStick(msg.stick.x,msg.stick.y)}
   if(msg.type==='action'&&actions.has(msg.key))m.action(msg.key);
   if(msg.type==='space')m.space(now);
+  if(msg.type==='tap-player'&&Number.isInteger(msg.index)&&msg.index>=0&&msg.index<22)m.tapPlayer(msg.index);
   if(msg.type==='pointer'&&[msg.start?.x,msg.start?.y,msg.end?.x,msg.end?.y,msg.radius].every(Number.isFinite)){
    const point=p=>({x:Math.max(0,Math.min(2540,p.x)),y:Math.max(0,Math.min(1360,p.y))});
-   m.pointerAction(point(msg.start),point(msg.end),Math.max(20,Math.min(50,msg.radius)));
+   m.pointerAction(point(msg.start),point(msg.end),Math.max(20,Math.min(80,msg.radius)));
   }
  });
 }

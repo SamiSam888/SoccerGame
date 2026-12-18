@@ -11,7 +11,7 @@ Open http://localhost:8000. Alternatively publish the repository root with GitHu
 
 ## Controls
 
-Both desktop and mobile have an on-pitch joystick, Pass/Tackle, Shoot, Switch and Sprint buttons. On PC, drag the joystick with the mouse or use WASD/arrow keys and click the action buttons. Defenders must approach the ball from the side or front; a player cannot steal it through the carrier’s back.
+Both desktop and mobile have an on-pitch joystick and compact two-row Pass/Tackle, Shoot, Switch and Sprint buttons. Tap a teammate directly to pass, even near the goal. On PC, drag the joystick with the mouse or use WASD/arrow keys and click the action buttons. Defenders must approach the ball from the side or front; a player cannot steal it through the carrier’s back.
 - WASD or arrows: move
 - Shift: sprint
 - F / X: immediate pass on attack or tackle on defense; Space also works (with double-tap detection)
@@ -50,3 +50,5 @@ On a phone or touch device, matches use a full-viewport pitch, a compact score/c
 
 ## Match tempo and selection
 Player movement, ball travel and AI decisions run at 72% of the previous simulation speed; the five-minute match clock is unchanged. A player stays selected until your team receives possession with another player or you tap Switch (Q). A pass in flight does not change control; if it is intercepted, your current player stays selected. The camera follows that player using a dead zone and bounded smooth panning, with a ball-direction indicator when the ball leaves the screen. The timed shot meter now gives 0.94 seconds before it automatically completes.
+
+Corner crosses can be contested and headed clear; first-time headers have less power and accuracy, keepers can parry into play, and repeated AI corners use a short routine.

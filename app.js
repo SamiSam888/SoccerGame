@@ -1,8 +1,8 @@
 import {TIERS,FORMATIONS,role,clubs,newCareer,club,table,lineup,teamPower,fixtures,nextFixture,maxWeeks,advance,rollover,sign,sell,funding,academyPlayers,promote,reprice} from './league.js?v=9';
-import {SoccerMatch,renderMatch} from './match.js?v=16';
+import {SoccerMatch,renderMatch} from './match.js?v=17';
 import {joystickVector,mobileViewport} from './mobile.js?v=1';
 import {loadDream,saveDream,opponent,reward,scout,claim,train,release,xpNeeded,usedPlayers} from './dream.js?v=1';
-import {Room,roomCode,cleanCode,safeTeam,snapshot,applySnapshot,applyInput,movementKeys} from './online.js?v=3';
+import {Room,roomCode,cleanCode,safeTeam,snapshot,applySnapshot,applyInput,movementKeys} from './online.js?v=4';
 const app=document.querySelector('#app'),KEY='touchline-career-v1';
 let mode='career',dream=loadDream(),dreamTab='team',dreamSlot=null,room=null,roomStatus='',roomJoin='',roomTeam='dream',matchKind='career',rewardSummary=null,onlineDream=false,onlineLast=0,onlineSent=0,remoteInputAt=0,halfAt=0,onlineStartAt=0;
 let resetTouch=null;
@@ -151,10 +151,16 @@ function launchMatch(h,a,user,kind){
  }
  fit();
  const point=e=>{let r=canvas.getBoundingClientRect(),c=match.camera;return {x:c.x+(e.clientX-r.left)/r.width*c.w,y:c.y+(e.clientY-r.top)/r.height*c.h}};
+ const tapRadius=e=>Math.max(27,Math.min(80,(e.pointerType==='touch'?25:19)*match.camera.w/Math.max(1,canvas.clientWidth)));
  canvas.addEventListener('contextmenu',e=>e.preventDefault());
- canvas.addEventListener('pointerdown',e=>{if(!match||match.paused||match.ended||pointer)return;e.preventDefault();if(e.button===2){sendAction('shoot');return}if(e.button!==0)return;canvas.setPointerCapture(e.pointerId);let p=point(e);pointer={id:e.pointerId,start:p,screen:{x:e.clientX,y:e.clientY}};if(match.ball.owner?.side===match.user)match.aim={start:p,end:p}});
+ canvas.addEventListener('pointerdown',e=>{if(!match||match.paused||match.ended||pointer)return;e.preventDefault();if(e.button===2){sendAction('shoot');return}if(e.button!==0)return;let p=point(e);
+  if(match.ball.owner?.side===match.user&&match.piece?.type!=='Penalty'){
+   const target=match.targetAt(p,tapRadius(e));
+   if(target){sendTap(match.players.indexOf(target));return}
+  }
+  canvas.setPointerCapture(e.pointerId);pointer={id:e.pointerId,start:p,screen:{x:e.clientX,y:e.clientY}};if(match.ball.owner?.side===match.user)match.aim={start:p,end:p}});
  canvas.addEventListener('pointermove',e=>{if(!match||!pointer||pointer.id!==e.pointerId)return;if(match.aim)match.aim.end=point(e)});
- canvas.addEventListener('pointerup',e=>{if(!match||!pointer||pointer.id!==e.pointerId)return;let end=point(e),r=canvas.getBoundingClientRect(),radius=Math.max(28,Math.min(46,19*match.camera.w/r.width));let start=pointer.start;
+ canvas.addEventListener('pointerup',e=>{if(!match||!pointer||pointer.id!==e.pointerId)return;let end=point(e),radius=tapRadius(e);let start=pointer.start;
   // Avoid interpreting camera movement as a swipe; a tap uses the world point at release.
   if(Math.hypot(e.clientX-pointer.screen.x,e.clientY-pointer.screen.y)<10)start=end;
   sendPointer(start,end,radius);match.aim=null;pointer=null;});
@@ -290,6 +296,7 @@ function handleRoom(a){
 function leaveOnline(message){clearMatchInput();resetTouch=null;cancelAnimationFrame(raf);match=null;closeRoom();matchKind='career';mode='online';roomStatus=message;renderOnline()}
 function sendAction(key){if(!match)return;if(matchKind==='online'&&!room?.host){if(!['shift','w','a','s','d','arrowup','arrowdown','arrowleft','arrowright'].includes(key))room?.send({type:'action',key})}else match.action(key)}
 function sendSpace(){if(matchKind==='online'&&!room?.host)room?.send({type:'space'});else match.space(performance.now())}
+function sendTap(index){if(matchKind==='online'&&!room?.host)room?.send({type:'tap-player',index});else match.tapPlayer(index)}
 function sendPointer(start,end,radius){if(matchKind==='online'&&!room?.host)room?.send({type:'pointer',start,end,radius});else match.pointerAction(start,end,radius)}
 if(state)tierView=readClub().tier;render();
 
