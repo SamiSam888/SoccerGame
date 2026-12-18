@@ -99,7 +99,7 @@ export function applySnapshot(m,s){
 export function applyInput(m,msg,now){
  if(!m||m.ended||!msg)return;
  m.withControl(1,()=>{
-  if(msg.type==='input'&&Array.isArray(msg.keys)){m.input.clear();for(const k of msg.keys.slice(0,12))if(keys.has(k))m.input.add(k)}
+  if(msg.type==='input'&&Array.isArray(msg.keys)){m.clearInput();for(const k of msg.keys.slice(0,12))if(keys.has(k))m.input.add(k);if(Number.isFinite(msg.stick?.x)&&Number.isFinite(msg.stick?.y))m.setStick(msg.stick.x,msg.stick.y)}
   if(msg.type==='action'&&actions.has(msg.key))m.action(msg.key);
   if(msg.type==='space')m.space(now);
   if(msg.type==='pointer'&&[msg.start?.x,msg.start?.y,msg.end?.x,msg.end?.y,msg.radius].every(Number.isFinite)){
