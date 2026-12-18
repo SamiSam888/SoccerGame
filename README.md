@@ -84,3 +84,9 @@ Mobile career pages have a fixed five-item bottom navigation, with standings, yo
 The operating system or browser may give an installed app its own local storage. Before installing, select **Install app → Export saves** and save the JSON file in Files. If the new app does not show your progress, open **App & saves → Import saves**, choose that backup, and confirm restoration. The backup includes the career, Dream Squad and difficulty. It is local and does not synchronize changes between browsers or devices. Importing replaces only saved modes included in the backup.
 
 A service worker caches the local game shell and scripts after one successful online visit. Previously loaded solo modes can open when offline; updates are fetched from the network when available. Online rooms still require internet access and their signaling service.
+
+## Match gameplay polish
+
+The original procedural pitch has cached textured turf, dimensional nets, crowd terraces, corner flags and more detailed kits, athlete poses and ball trails. Active players show a stamina strip and readable name; the suggested pass recipient and a **THROUGH** target are visible when a viable forward lane exists. Tap a teammate for a normal pass, or tap the through-ball marker (open space ahead of a midfielder or forward) to lead the runner. Outfield midfielders and forwards sprint forward briefly after a deliberate pass to enable give-and-go moves; completed pass chains receive feedback. No extra touch buttons are required. Animation state is included in online snapshots and goal replays.
+
+Offline possession teams still recycle the ball when appropriate, but after a difficulty-dependent number of sideways/backward passes or several seconds without real progress they seek a forward pass or dribble toward goal. Receivers hold the ball briefly before cycling another pass, leaving an opportunity for a challenge; the budget resets after real forward progress, turnovers or restarts.

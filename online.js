@@ -80,7 +80,7 @@ export class Room{
  fail(message){if(this.closed)return;this.close();this.onClose(message)}
  close(){if(this.closed)return;this.closed=true;clearTimeout(this.timer);try{this.conn?.close();this.peer?.destroy()}catch{}}
 }
-const pfields=['x','y','vx','vy','energy','face','shield','anim','phase','dive','diveDir'];
+const pfields=['x','y','vx','vy','energy','face','shield','anim','phase','dive','diveDir','animKind','animX','animY'];
 const bfields=['x','y','vx','vy','lock','last','kind','delivery','over','decel','roll','header'];
 export function snapshot(m){
  const idx=p=>p?m.players.indexOf(p):-1;

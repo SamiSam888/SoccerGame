@@ -17,7 +17,7 @@ export function projectMatch(m){
  return {teams:team,odds:m.odds(),goals,possession:[homePossession,100-homePossession],
   shots:goals.map((x,i)=>Math.max(2,Math.round(x/(.12+(team[i].attack-55)*.002))))};
 }
-const playerFields=['x','y','vx','vy','face','phase','anim','dive','diveDir','side','number','slot','name','ovr','energy'];
+const playerFields=['x','y','vx','vy','face','phase','anim','animKind','animX','animY','dive','diveDir','side','number','slot','name','ovr','energy'];
 const ballFields=['x','y','vx','vy','kind','delivery','lock','over','decel','roll','header','last'];
 const copy=(o,fields)=>Object.fromEntries(fields.map(k=>[k,o[k]]));
 export function captureFrame(m){

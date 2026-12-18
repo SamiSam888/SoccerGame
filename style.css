@@ -622,3 +622,9 @@ button.team-slot:not(:disabled):active{transform:translate(-50%,-50%);filter:bri
  .match-view.is-touch .team-management .team-pitch{height:310px}
  .match-view.is-touch .match-bench-list{max-height:245px;overflow:auto}
 }
+
+/* Match feedback: subtle, quick and legible without obscuring play. */
+.match-banner.positive{background:#173c31e8;border:1px solid #c7f4a9;color:#ecffc5;box-shadow:0 4px 16px #102d2466}
+.match-view .touch-actions [data-key="shoot"].held{background:#e5ffa4;box-shadow:0 0 0 3px #d5f77d55,0 3px 12px #142b2355}
+.match-view .touch-actions [data-key="pass"].held{background:#236b51}
+.intro-footer small{max-width:70%;line-height:1.35}
