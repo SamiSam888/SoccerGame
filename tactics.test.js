@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {clubs,FORMATIONS} from './league.js';
 import {SoccerMatch,PITCH} from './match.js';
 const make=(formation='4-3-3',side=0,half=1)=>{
- const [h,a]=clubs();[h,a][side].formation=formation;
+ const [h,a]=clubs();h.tactic=a.tactic='Balanced';[h,a][side].formation=formation;
  const m=new SoccerMatch(h,a,[h,a][side].id,{random:()=>.5});
  m.half=half;m.kickoff(side);return m;
 };

@@ -1,3 +1,4 @@
+import {TACTICS} from './league.js?v=10';
 // Private, casual peer-to-peer rooms. Only the host advances the match simulation.
 const PREFIX='touchline-room-v1-';
 const ALPHABET='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -31,8 +32,8 @@ export function safeTeam(c,id){
   used.add(p.id);
   return {id:text(p.id,100),name:text(p.name,60)||'Player '+(i+1),pos:p.pos,number:num(p.number,1,99,i+1),ovr:num(p.ovr,35,99,55),pace:num(p.pace,35,99,55),shot:num(p.shot,35,99,55),pass:num(p.pass,35,99,55),def:num(p.def,35,99,55),stamina:num(p.stamina,35,99,55),age:num(p.age,16,45,24)};
  });
- if(!squad.some(p=>p.pos==='GK'))throw Error('A goalkeeper is required');
- return {id,name:text(c.name,42)||'Away team',short:text(c.short,5)||'FC',color:/^#[0-9a-f]{6}$/i.test(c.color)?c.color:'#d76d86',formation:c.formation,tactic:['Balanced','High press','Defensive'].includes(c.tactic)?c.tactic:'Balanced',lineup:Array.isArray(c.lineup)?c.lineup.slice(0,11).map(x=>text(x,100)):[],squad};
+ if(!squad.some(p=>p.pos==='GK')||squad.filter(p=>p.pos!=='GK').length<10)throw Error('A goalkeeper and ten outfield players are required');
+ return {id,name:text(c.name,42)||'Away team',short:text(c.short,5)||'FC',color:/^#[0-9a-f]{6}$/i.test(c.color)?c.color:'#d76d86',formation:c.formation,tactic:Object.hasOwn(TACTICS,c.tactic)?c.tactic:'Balanced',lineup:Array.isArray(c.lineup)?c.lineup.slice(0,11).map(x=>text(x,100)):[],squad};
 }
 export class Room{
  constructor({host,code,team,onStatus,onReady,onStart,onData,onClose}){

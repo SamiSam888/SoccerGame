@@ -79,6 +79,29 @@ export const FORMATIONS={
  '4-2-3-1':['GK','LB','CB','CB','RB','DM','DM','LW','AM','RW','ST']
 };
 export const role=p=>p==='GK'?'GK':/^[LR]B$|^CB$/.test(p)?'DEF':/^[LR]W$|^ST$/.test(p)?'FWD':'MID';
+// Fictional tactical identities, stable for a club across seasons and saves.
+export const TACTICS=Object.freeze({
+ 'Balanced':{description:'Flexible shape, support runners and measured pressing',width:1,depth:0,press:1,forwardBias:.67,passRange:270,dribble:1},
+ 'Possession':{description:'Short passing triangles, recycle the ball rather than force attacks',width:.93,depth:-35,press:1,forwardBias:.26,passRange:155,dribble:.63},
+ 'High press':{description:'Higher defensive line and two pressers in the opposing half',width:1,depth:70,press:2,forwardBias:.78,passRange:260,dribble:1},
+ 'Defensive':{description:'Compact low block, cautious fullbacks and deeper outlets',width:.8,depth:-150,press:1,forwardBias:.53,passRange:230,dribble:.85},
+ 'Wing play':{description:'Stay wide, overlap fullbacks, and cut the ball back from the flanks',width:1.48,depth:20,press:1,forwardBias:.62,passRange:295,dribble:1},
+ 'Central attack':{description:'Narrow combinations and direct runs through the middle',width:.65,depth:35,press:1,forwardBias:.89,passRange:225,dribble:1.12},
+ 'Counterattack':{description:'Sit deep, then break quickly with longer forward passes',width:1.12,depth:-100,press:1,forwardBias:1.02,passRange:345,dribble:1.18}
+});
+export const tacticProfile=name=>TACTICS[name]||TACTICS.Balanced;
+export function clubTactic(id){
+ const [tier,index]=String(id).split('-').map(Number);
+ return Object.keys(TACTICS)[((index*3+tier*2)%7+7)%7]||'Balanced';
+}
+export function upgradeTactics(state){
+ if(!state||state.tacticalVersion===1)return false;
+ for(const c of state.teams)if(c.id!==state.user)c.tactic=clubTactic(c.id);else if(!Object.hasOwn(TACTICS,c.tactic))c.tactic='Balanced';
+ state.tacticalVersion=1;return true;
+}
+export const canPlay=(p,slot)=>!!p&&(p.pos==='GK')===(slot==='GK');
+export const positionFit=(p,slot)=>!canPlay(p,slot)?-1:p.pos===slot?2:role(p.pos)===role(slot)?1:0;
+export const fitLabel=(p,slot)=>['Out of position','Related position','Natural position'][positionFit(p,slot)]||'Incompatible';
 const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
 // Fees in thousands of dollars. Interpolate between rating milestones.
 const prices=[[43,85],[55,520],[60,850],[65,1400],[70,2500],[75,5500],[79,12000],[80,18000],[85,45000],[90,100000],[95,180000]];
@@ -106,17 +129,50 @@ export function clubs(){
  let [name,short,color]=row.split('|'),id=tier+'-'+i,base=77-tier*9+Math.floor(random()*9)-4;
  let squad=[...FORMATIONS['4-3-3'],'GK','CB','LB','RB','CM','DM','AM','LW','RW','ST'].map((p,j)=>makePlayer(id+'p'+j,p,base,random));
  squad.forEach((p,j)=>p.number=j+1);
- return {id,name,short,color,tier,base,squad,budget:[14500,6500,2500][tier],formation:'4-3-3',tactic:'Balanced',lineup:[],played:0,w:0,d:0,l:0,gf:0,ga:0,pts:0};
+ return {id,name,short,color,tier,base,squad,budget:[14500,6500,2500][tier],formation:'4-3-3',tactic:clubTactic(id),lineup:[],played:0,w:0,d:0,l:0,gf:0,ga:0,pts:0};
  }));
 }
 export function teamPower(c){return lineup(c).reduce((s,p)=>s+p.ovr,0)/11}
 export function lineup(c){
- let selected=new Set();
- return FORMATIONS[c.formation].map((pos,i)=>{
- let options=c.squad.filter(p=>!selected.has(p.id));let chosen=options.find(p=>p.id===c.lineup[i]&&role(pos)===role(p.pos));
- if(!chosen) chosen=options.sort((a,b)=>(b.ovr+(b.pos===pos?18:role(b.pos)===role(pos)?8:0))-(a.ovr+(a.pos===pos?18:role(a.pos)===role(pos)?8:0)))[0];
- selected.add(chosen.id);return {...chosen,slot:pos};
+ const positions=FORMATIONS[c.formation],selected=new Set(),chosen=Array(11).fill(null);
+ // Reserve all explicit choices first, so auto-fill never steals a player
+ // from a later slot in a partially edited lineup.
+ positions.forEach((pos,i)=>{
+  const p=c.squad.find(p=>p.id===c.lineup?.[i]&&!selected.has(p.id)&&canPlay(p,pos));
+  if(p){chosen[i]=p;selected.add(p.id)}
  });
+ positions.forEach((pos,i)=>{
+  if(chosen[i])return;
+  const options=c.squad.filter(p=>!selected.has(p.id)&&canPlay(p,pos));
+  const p=options.sort((a,b)=>(b.ovr+positionFit(b,pos)*10)-(a.ovr+positionFit(a,pos)*10))[0];
+  if(!p)throw Error('Squad requires a goalkeeper and ten outfield players');
+  chosen[i]=p;selected.add(p.id);
+ });
+ return chosen.map((p,i)=>({...p,slot:positions[i]}));
+}
+export function replaceLineup(c,slot,id){
+ const xi=lineup(c),p=c.squad.find(p=>p.id===id),old=xi[slot];
+ if(!old||!canPlay(p,old.slot)||old.id===id)return false;
+ const ids=xi.map(p=>p.id),from=ids.indexOf(id);
+ if(from>=0){if(!canPlay(old,xi[from].slot))return false;ids[from]=old.id}
+ ids[slot]=id;c.lineup=ids;return true;
+}
+// Reassign the same XI when changing shape, preferring natural positions.
+export function assignPositions(players,formation){
+ const slots=FORMATIONS[formation],remaining=[...players],out=Array(11).fill(null);
+ for(const level of [2,1,0])for(let i=0;i<slots.length;i++){
+  if(out[i])continue;
+  const candidates=remaining.filter(p=>positionFit(p,slots[i])===level);
+  candidates.sort((a,b)=>(b.slot===slots[i]?20:0)+(b.ovr||0)/10-((a.slot===slots[i]?20:0)+(a.ovr||0)/10));
+  if(candidates.length){out[i]=candidates[0];remaining.splice(remaining.indexOf(out[i]),1)}
+ }
+ return out;
+}
+export function reshapeLineup(c,formation){
+ if(!FORMATIONS[formation]||formation===c.formation)return false;
+ const assigned=assignPositions(lineup(c),formation);
+ if(assigned.some(p=>!p))return false;
+ c.formation=formation;c.lineup=assigned.map(p=>p.id);return true;
 }
 export function schedule(ids){
  let rotate=[...ids];if(rotate.length%2)rotate.push(null);
@@ -131,8 +187,8 @@ export function schedule(ids){
 }
 export function newCareer(user){
  const teams=clubs();if(!teams.some(c=>c.id===user))throw Error('Unknown club');
- let s={version:1,user,season:2026,week:0,teams,calendar:[],market:[],news:['A new era begins. Three divisions, one football pyramid.'],history:[]};
- beginSeason(s);academyPlayers(s);return s;
+ let s={version:1,tacticalVersion:1,user,season:2026,week:0,teams,calendar:[],market:[],news:['A new era begins. Three divisions, one football pyramid.'],history:[]};
+ club(s).tactic='Balanced';beginSeason(s);academyPlayers(s);return s;
 }
 function beginSeason(s){
  s.week=0;s.calendar=TIERS.map((_,i)=>schedule(s.teams.filter(c=>c.tier===i).map(c=>c.id)));s.market=makeMarket(s);
@@ -232,3 +288,4 @@ export function promote(s,id){
  s.news.unshift(p.name+' joins the first team from the academy · '+p.ovr+' OVR');
  return true;
 }
+

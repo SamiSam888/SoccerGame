@@ -1,4 +1,4 @@
-import {makePlayer, FORMATIONS, lineup, role} from './league.js';
+import {makePlayer, FORMATIONS, lineup, role, TACTICS} from './league.js?v=10';
 const KEY='touchline-dream-v1';
 const POS=['GK','LB','CB','CB','RB','CM','DM','CM','LW','ST','RW','GK','CB','CM','ST','LM','RM','AM','LB','RB'];
 const ALL_POS=[...new Set(POS)];
@@ -22,7 +22,7 @@ export function opponent(s,random=Math.random){
  const base=clamp(54+Math.floor(s.w/2)*2,54,87);
  const names=['River City Rovers','Northstar Athletic','Union Harbor','Summit FC','Pioneer Sporting','Ironwood United'];
  const n=Math.floor(random()*names.length),name=names[n];
- return {id:'challenge',name,short:name.split(' ').map(s=>s[0]).join('').slice(0,3),color:'#d76d86',formation:'4-3-3',tactic:'High press',lineup:[],squad:POS.map((pos,i)=>({...makePlayer('opp-'+i,pos,base,random),number:i+1}))};
+ return {id:'challenge',name,short:name.split(' ').map(s=>s[0]).join('').slice(0,3),color:'#d76d86',formation:'4-3-3',tactic:Object.keys(TACTICS)[(n+1)%Object.keys(TACTICS).length],lineup:[],squad:POS.map((pos,i)=>({...makePlayer('opp-'+i,pos,base,random),number:i+1}))};
 }
 export function reward(s,score,used,online=false){
  const [gf,ga]=score,win=gf>ga,draw=gf===ga;
@@ -55,6 +55,6 @@ export function train(s,id){const p=s.club.squad.find(p=>p.id===id);if(!p||p.ovr
 export function release(s,id){
  const p=s.club.squad.find(p=>p.id===id);
  if(!p||s.club.squad.length<=16||s.club.squad.filter(q=>role(q.pos)===role(p.pos)).length<=({GK:2,DEF:4,MID:5,FWD:3}[role(p.pos)]))return false;
- s.club.squad=s.club.squad.filter(q=>q.id!==id);s.club.lineup=[];return true;
+ s.club.squad=s.club.squad.filter(q=>q.id!==id);s.club.lineup=s.club.lineup.map(v=>v===id?null:v);return true;
 }
 export const usedPlayers=(m,side)=>[...new Set([...m.ownPlayers(side).map(p=>p.id),...m.appeared?.[side]||[]])];

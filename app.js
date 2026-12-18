@@ -1,16 +1,16 @@
-import {TIERS,FORMATIONS,role,clubs,newCareer,club,table,lineup,teamPower,fixtures,nextFixture,maxWeeks,advance,rollover,sign,sell,funding,academyPlayers,promote,reprice} from './league.js?v=9';
-import {SoccerMatch,renderMatch} from './match.js?v=19';
+import {TIERS,FORMATIONS,role,clubs,newCareer,club,table,lineup,teamPower,fixtures,nextFixture,maxWeeks,advance,rollover,sign,sell,funding,academyPlayers,promote,reprice,TACTICS,tacticProfile,upgradeTactics,replaceLineup,reshapeLineup,canPlay,positionFit,fitLabel} from './league.js?v=10';
+import {SoccerMatch,renderMatch} from './match.js?v=20';
 import {INTRO_SECONDS,GOAL_REPLAY_SECONDS,projectMatch,replayView} from './presentation.js?v=1';
-import {PITCH} from './match.js?v=19';
+import {PITCH} from './match.js?v=20';
 import {joystickVector,mobileViewport} from './mobile.js?v=1';
-import {loadDream,saveDream,opponent,reward,scout,claim,train,release,xpNeeded,usedPlayers} from './dream.js?v=1';
-import {Room,roomCode,cleanCode,safeTeam,snapshot,applySnapshot,applyInput,movementKeys} from './online.js?v=5';
+import {loadDream,saveDream,opponent,reward,scout,claim,train,release,xpNeeded,usedPlayers} from './dream.js?v=2';
+import {Room,roomCode,cleanCode,safeTeam,snapshot,applySnapshot,applyInput,movementKeys} from './online.js?v=6';
 const app=document.querySelector('#app'),KEY='touchline-career-v1';
 let mode='career',dream=loadDream(),dreamTab='team',dreamSlot=null,room=null,roomStatus='',roomJoin='',roomTeam='dream',matchKind='career',rewardSummary=null,onlineDream=false,onlineLast=0,onlineSent=0,remoteInputAt=0,halfAt=0,onlineStartAt=0;
-let resetTouch=null;
+let resetTouch=null,matchSlot=null,matchIncoming=null,matchPanel='team',squadFilter='all',dreamFilter='all';
 let state=null,page='overview',tierView=0,setupTier=0,selection='0-24',query='',match=null,raf=0,chosenSlot=null,notice='',matchSaved=false;
 try{let s=JSON.parse(localStorage.getItem(KEY));if(s?.version===1&&s.teams?.length&&s.calendar?.length)state=s}catch{}
-if(state)reprice(state);
+if(state){reprice(state);if(upgradeTactics(state))try{localStorage.setItem(KEY,JSON.stringify(state))}catch{}}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(state))}catch{notice='Browser storage unavailable; keep this tab open.'}};
 const money=n=>n>=1000?'$'+(n/1000).toFixed(2)+'m':'$'+n+'k';
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -33,7 +33,7 @@ function setup(){
 function setupCards(options){return options.filter(c=>(query?c.name.toLowerCase().includes(query.toLowerCase()):c.tier===setupTier)).map(c=>'<button data-action="club:'+c.id+'" class="club-select '+(selection===c.id?'selected':'')+'">'+crest(c)+'<div><div class="club-name">'+esc(c.name)+'</div><small>'+TIERS[c.tier]+' · '+Math.round(teamPower(c))+' OVR</small></div></button>').join('')||'<p class="muted">No matching clubs.</p>'}
 function fixtureDisplay(f){
  const h=club(state,f.home),a=club(state,f.away);
- return '<div class="fixture-card"><div class="eyebrow">'+TIERS[readClub().tier]+' · Matchday '+(readClub().played+1)+'</div><div class="versus"><div class="side">'+crest(h,'big')+esc(h.name)+'</div><b>VS</b><div class="side">'+crest(a,'big')+esc(a.name)+'</div></div><small>'+ (h.id===state.user?'Home match':'Away match')+' · '+Math.round(teamPower(h))+' / '+Math.round(teamPower(a))+' OVR</small></div>';
+ return '<div class="fixture-card"><div class="eyebrow">'+TIERS[readClub().tier]+' · Matchday '+(readClub().played+1)+'</div><div class="versus"><div class="side">'+crest(h,'big')+esc(h.name)+'</div><b>VS</b><div class="side">'+crest(a,'big')+esc(a.name)+'</div></div><small>'+ (h.id===state.user?'Home match':'Away match')+' · '+Math.round(teamPower(h))+' / '+Math.round(teamPower(a))+' OVR</small><div class="fixture-styles"><span>'+esc(h.tactic)+'</span><span>'+esc(a.tactic)+'</span></div></div>';
 }
 function stats(c){let rank=table(state,c.tier).indexOf(c)+1;return '<div class="grid4">'+[['League position','#'+rank,'of '+table(state,c.tier).length+' clubs'],['League points',c.pts,c.w+'W · '+c.d+'D · '+c.l+'L'],['Squad rating',Math.round(teamPower(c)),'Starting XI'],['Goal difference',(c.gf-c.ga>0?'+':'')+(c.gf-c.ga),c.gf+' scored · '+c.ga+' conceded']].map(([label,value,sub])=>'<div class="stat"><div class="eyebrow">'+label+'</div><strong>'+value+'</strong><small>'+sub+'</small></div>').join('')+'</div>'}
 function tableHtml(tier,compact=false){
@@ -50,10 +50,28 @@ const slots={
  '3-5-2':[[.5,.89],[.23,.72],[.5,.75],[.77,.72],[.08,.42],[.29,.44],[.5,.54],[.71,.44],[.92,.42],[.33,.17],[.67,.17]],
  '4-2-3-1':[[.5,.89],[.12,.69],[.38,.74],[.62,.74],[.88,.69],[.35,.53],[.65,.53],[.15,.30],[.5,.32],[.85,.30],[.5,.13]]
 };
-function squad(){
- let c=readClub(),xi=lineup(c),selected=chosenSlot!==null?xi[chosenSlot]:null,ids=xi.map(p=>p.id);
- return '<div class="toolbar"><div><h1 style="font-size:42px">Squad & tactics</h1><small>'+c.squad.length+' players · Select a pitch position, then choose a replacement.</small></div><div><select id="formation">'+Object.keys(FORMATIONS).map(f=>'<option '+(f===c.formation?'selected':'')+'>'+f+'</option>').join('')+'</select> <select id="tactic">'+['Balanced','High press','Defensive'].map(f=>'<option '+(f===c.tactic?'selected':'')+'>'+f+'</option>').join('')+'</select></div></div><div class="two"><div class="card"><div class="card-header"><h2>Starting XI</h2><span class="tag good">'+c.formation+'</span></div><div class="pitch"><div class="circle"></div>'+xi.map((p,i)=>'<button class="slot '+(chosenSlot===i?'selected':'')+'" style="left:'+slots[c.formation][i][0]*100+'%;top:'+slots[c.formation][i][1]*100+'%" data-action="slot:'+i+'"><span class="number">'+p.number+'</span><small>'+p.slot+' · '+esc(p.name.split(' ').at(-1))+'</small></button>').join('')+'</div>'+btn('Auto select best XI','auto','secondary small')+'</div><div class="card"><div class="card-header"><h2>First team</h2><span class="tag">'+(selected?'Replace '+selected.slot:'All players')+'</span></div><div class="table-wrap"><table class="player-list"><thead><tr><th>Player</th><th>Pos</th><th>OVR</th><th>Age</th><th></th></tr></thead><tbody>'+[...c.squad].sort((a,b)=>b.ovr-a.ovr).map(p=>'<tr><td><span class="player-name">'+esc(p.name)+'</span><br><small>'+ (ids.includes(p.id)?'Starting XI':'Reserve')+'</small></td><td>'+p.pos+'</td><td><span class="rating">'+p.ovr+'</span></td><td>'+p.age+'</td><td>'+(selected&&role(p.pos)===role(selected.slot)?btn('Select','replace:'+p.id,'small'):btn('Details','player:'+p.id,'secondary small'))+'</td></tr>').join('')+'</tbody></table></div></div></div>';
+const tacticOptions=chosen=>Object.keys(TACTICS).map(t=>'<option '+(t===chosen?'selected':'')+'>'+t+'</option>').join('');
+const shapeOptions=chosen=>Object.keys(FORMATIONS).map(f=>'<option '+(f===chosen?'selected':'')+'>'+f+'</option>').join('');
+const playerSubtitle=p=>'<small class="player-subtitle">'+p.ovr+' OVR · '+p.pos+(p.age?' · Age '+p.age:'')+'</small>';
+const energyBar=p=>'<span class="fitness-bar" aria-label="'+Math.round(p.energy)+' percent energy"><i style="width:'+Math.round(p.energy)+'%;background:'+(p.energy<42?'#f18d85':p.energy<70?'#f0ce79':'#b6e989')+'"></i></span>';
+function pitchSheet(xi,formation,selected,action,live=false){
+ return '<div class="pitch team-pitch"><div class="circle"></div>'+xi.map((p,i)=>{
+  const fit=positionFit(p,p.slot),surname=p.name.split(' ').at(-1);
+  return '<button class="slot team-slot '+(selected===i?'selected ':'')+(fit===0?'out-of-position':'')+'" aria-label="'+p.slot+' '+esc(p.name)+', '+p.ovr+' OVR'+(live?', '+Math.round(p.energy)+' percent energy':'')+'" aria-pressed="'+(selected===i)+'" style="left:'+Math.max(.105,Math.min(.895,slots[formation][i][0]))*100+'%;top:'+slots[formation][i][1]*100+'%" data-action="'+action+':'+i+'"><span class="slot-role">'+p.slot+(fit===0?' !':'')+'</span><span class="slot-name">'+esc(surname)+'</span><span class="slot-rating">'+p.ovr+' OVR</span>'+(live?energyBar(p):'')+'</button>';
+ }).join('')+'</div>';
 }
+function squadEditor(c,selectedIndex,kind,filter){
+ const xi=lineup(c),selected=xi[selectedIndex],ids=new Set(xi.map(p=>p.id)),prefix=kind==='dream'?'dream-':'',formationId=prefix+'formation',tacticId=prefix+'tactic';
+ const detailAction=kind==='dream'?'dream-details':'player';
+ const visible=[...c.squad].filter(p=>(filter==='all'||(filter==='xi'?ids.has(p.id):!ids.has(p.id)))&&(!selected||canPlay(p,selected.slot)));
+ visible.sort((a,b)=>selected?positionFit(b,selected.slot)-positionFit(a,selected.slot)||b.ovr-a.ovr:Number(ids.has(b.id))-Number(ids.has(a.id))||b.ovr-a.ovr);
+ let roster=visible.map(p=>{
+  const starter=ids.has(p.id),isSelected=selected?.id===p.id;
+  return '<div class="roster-row '+(isSelected?'selected':'')+'"><button class="roster-player" data-action="'+(selected&&!isSelected?prefix+'replace:'+p.id:!selected&&starter?prefix+'slot:'+xi.findIndex(q=>q.id===p.id):detailAction+':'+p.id)+'"><div class="roster-number">'+p.number+'</div><div class="roster-text"><strong>'+esc(p.name)+'</strong>'+playerSubtitle(p)+'<small class="roster-fit">'+(selected?fitLabel(p,selected.slot):starter?'Starting XI · '+xi.find(q=>q.id===p.id).slot:'Reserve')+'</small></div>'+(selected&&!isSelected?'<span class="roster-action">'+(starter?'Swap':'Start')+'</span>':isSelected?'<span class="roster-action">Selected</span>':'')+'</button>'+btn('Details',detailAction+':'+p.id,'secondary small roster-details')+'</div>';
+ }).join('')||'<p class="muted roster-empty">No eligible players in this list.</p>';
+ return '<div class="squad-manager"><section class="card lineup-card"><div class="card-header"><div><h2>Starting XI</h2><small>'+Math.round(teamPower(c))+' OVR · '+xi.length+' players</small></div>'+btn('Best XI',prefix+'auto','secondary small')+'</div><div class="formation-controls"><label>Formation<select id="'+formationId+'" aria-label="Formation">'+shapeOptions(c.formation)+'</select></label><label>Playing style<select id="'+tacticId+'" aria-label="Playing style">'+tacticOptions(c.tactic)+'</select></label></div><p class="tactic-description">'+esc(tacticProfile(c.tactic).description)+'</p>'+pitchSheet(xi,c.formation,selectedIndex,prefix+'slot')+'<div class="selection-hint">'+(selected?'<div><strong>'+esc(selected.name)+'</strong>'+playerSubtitle(selected)+'</div>'+btn('Cancel',prefix+'slot:'+selectedIndex,'secondary small'):'<span>Tap a position, then a teammate to swap or a reserve to start.</span>')+'</div></section><section class="card roster-card"><div class="card-header"><div><h2>'+(selected?'Choose for '+selected.slot:'Squad')+'</h2><small>'+(selected?'Natural positions appear first':c.squad.length+' players')+'</small></div></div><div class="roster-tabs">'+[['all','All'],['xi','Starting XI'],['bench','Bench']].map(([id,label])=>'<button class="'+(filter===id?'active':'')+'" data-action="'+prefix+'filter:'+id+'">'+label+'</button>').join('')+'</div><div class="roster-list">'+roster+'</div></section></div>';
+}
+function squad(){return '<div class="toolbar"><div><h1 class="squad-title">Squad & tactics</h1><small>Manage your lineup and playing style.</small></div></div>'+squadEditor(readClub(),chosenSlot,'career',squadFilter)}
 function standings(){return '<div class="toolbar"><h1 style="font-size:46px">League standings</h1>'+tierTabs(tierView,'tier')+'</div><div class="card"><div class="card-header"><h2>'+TIERS[tierView]+'</h2><span class="tag">'+state.season+' season</span></div>'+tableHtml(tierView)+'<div class="line"><span class="muted">'+(tierView>0?'▲ Top 3 promoted. ':'')+(tierView<2?'▼ Bottom 3 relegated.':'Bottom division: no relegation.')+' Tiebreakers: points, goal difference, goals scored.</span></div></div>'}
 function calendar(){
  let c=readClub(),rounds=state.calendar[c.tier],all=rounds.flatMap((r,i)=>r.filter(f=>f.home===state.user||f.away===state.user).map(f=>({...f,week:i})));
@@ -67,11 +85,11 @@ function academy(){
  const c=readClub(),list=academyPlayers(state),left=maxWeeks(state)-state.week;
  return '<div class="toolbar"><h2>Youth academy</h2><span class="tag good">Senior squad '+c.squad.length+'/32</span></div>'+
  '<section class="card" style="margin-bottom:18px"><p>Players gain 1 OVR every eight weeks until they reach their potential. After promotion they gain up to 2 OVR per season through age 24.</p><small>Promote 18-year-olds before the season ends. Up to four recruits join each season, with room for 12. '+(left>=8-state.week%8?'Next training in '+(8-state.week%8)+' weeks.':'Training resumes next season.')+'</small></section>'+
- '<div class="market-grid">'+list.map(p=>'<section class="card market-player"><div class="player-top"><div class="portrait">'+p.pos+'</div><div><h3>'+esc(p.name)+'</h3><small>Age '+p.age+' · '+p.pos+'</small></div><span class="rating" style="margin-left:auto">'+p.ovr+'</span></div><div class="line"><span>Potential</span><strong>'+p.potential+' OVR</strong></div><progress style="width:100%;accent-color:var(--green)" value="'+p.ovr+'" max="'+p.potential+'"></progress><p>Growth +'+(p.ovr-p.entry)+' OVR'+(p.age===18?' · Final season':'')+'</p><button class="btn" data-action="promote:'+p.id+'" '+(c.squad.length>=32?'disabled':'')+'>'+(c.squad.length>=32?'Squad full':'Promote for free')+'</button></section>').join('')+'</div>'+(list.length?'':'New recruits arrive next season.');
+ '<div class="market-grid">'+list.map(p=>'<section class="card market-player"><div class="player-top"><div class="portrait">'+p.pos+'</div><div><h3>'+esc(p.name)+'</h3>'+playerSubtitle(p)+'</div><span class="rating" style="margin-left:auto">'+p.ovr+'</span></div><div class="line"><span>Potential</span><strong>'+p.potential+' OVR</strong></div><progress style="width:100%;accent-color:var(--green)" value="'+p.ovr+'" max="'+p.potential+'"></progress><p>Growth +'+(p.ovr-p.entry)+' OVR'+(p.age===18?' · Final season':'')+'</p><button class="btn" data-action="promote:'+p.id+'" '+(c.squad.length>=32?'disabled':'')+'>'+(c.squad.length>=32?'Squad full':'Promote for free')+'</button></section>').join('')+'</div>'+(list.length?'':'New recruits arrive next season.');
 }
-function market(){let c=readClub();return '<div class="toolbar"><div><h1 style="font-size:46px">Transfer market</h1><small>Elite players appear occasionally. New prospects arrive every four weeks.</small></div><span class="tag good">Budget '+money(c.budget)+'</span></div>'+forecast()+'<div class="market-grid">'+state.market.map(p=>'<div class="card market-player"><div class="player-top"><div class="portrait">'+p.pos+'</div><div><h3>'+esc(p.name)+'</h3><small>'+p.pos+' · '+p.age+' years</small></div><span class="rating" style="margin-left:auto">'+p.ovr+'</span></div><div class="attributes">'+[['PAC',p.pace],['PAS',p.pass],['SHO',p.shot],['DEF',p.def],['STA',p.stamina],['OVR',p.ovr]].map(([l,n])=>'<span>'+l+'<strong>'+n+'</strong></span>').join('')+'</div><div class="line"><span>Transfer fee</span><strong>'+money(p.fee)+'</strong></div><button class="btn" data-action="sign:'+p.id+'" '+(p.fee>c.budget||c.squad.length>=32?'disabled':'')+'>Sign player</button></div>').join('')+'</div>'}
+function market(){let c=readClub();return '<div class="toolbar"><div><h1 style="font-size:46px">Transfer market</h1><small>Elite players appear occasionally. New prospects arrive every four weeks.</small></div><span class="tag good">Budget '+money(c.budget)+'</span></div>'+forecast()+'<div class="market-grid">'+state.market.map(p=>'<div class="card market-player"><div class="player-top"><div class="portrait">'+p.pos+'</div><div><h3>'+esc(p.name)+'</h3>'+playerSubtitle(p)+'</div><span class="rating" style="margin-left:auto">'+p.ovr+'</span></div><div class="attributes">'+[['PAC',p.pace],['PAS',p.pass],['SHO',p.shot],['DEF',p.def],['STA',p.stamina],['OVR',p.ovr]].map(([l,n])=>'<span>'+l+'<strong>'+n+'</strong></span>').join('')+'</div><div class="line"><span>Transfer fee</span><strong>'+money(p.fee)+'</strong></div><button class="btn" data-action="sign:'+p.id+'" '+(p.fee>c.budget||c.squad.length>=32?'disabled':'')+'>Sign player</button></div>').join('')+'</div>'}
 function history(){return '<div class="toolbar"><h1 style="font-size:46px">Career history</h1>'+btn('New career','reset','secondary small')+'</div><div class="card">'+(state.history.length?state.history.map(h=>'<div class="line"><div><h3>'+h.year+' · '+TIERS[h.tier]+'</h3><small>MLS champion: '+esc(h.champion)+'</small></div><strong>#'+h.rank+' · '+h.pts+' pts</strong></div>').join(''):'<h2>Make history.</h2><p class="muted" style="margin-top:12px">Your completed seasons, final positions and champions will appear here.</p>')+'</div>'}
-function render(){if(mode==='dream'){renderDream();return}if(mode==='online'){renderOnline();return}if(!state){setup();return}app.innerHTML=shell(({overview,squad,table:standings,fixtures:calendar,transfers:market,academy,history}[page]||overview)());if(page==='squad'){document.querySelector('#formation').onchange=e=>{readClub().formation=e.target.value;readClub().lineup=[];chosenSlot=null;save();render()};document.querySelector('#tactic').onchange=e=>{readClub().tactic=e.target.value;save();render()}}}
+function render(){if(mode==='dream'){renderDream();return}if(mode==='online'){renderOnline();return}if(!state){setup();return}app.innerHTML=shell(({overview,squad,table:standings,fixtures:calendar,transfers:market,academy,history}[page]||overview)());if(page==='squad'){document.querySelector('#formation').onchange=e=>{reshapeLineup(readClub(),e.target.value);chosenSlot=null;save();render()};document.querySelector('#tactic').onchange=e=>{readClub().tactic=e.target.value;save();render()}}}
 function modal(title,body,actions){let old=document.querySelector('.modal-back');if(old)old.remove();let el=document.createElement('div');el.className='modal-back';el.innerHTML='<div class="modal" role="dialog" aria-modal="true"><h2>'+title+'</h2>'+body+'<div class="actions">'+actions+'</div></div>';app.append(el)}
 function handle(action){
  let [a,v]=action.split(':');notice='';
@@ -82,20 +100,38 @@ function handle(action){
  if(a==='skip-highlight'&&match&&matchKind!=='online'){match.skipReplay();return}
  if(matchKind==='online'&&match&&['pause','resume','reshape','substitute','exit-match','abandon'].includes(a)){if(a==='exit-match'||a==='abandon'){leaveOnline('You left the room.');}return}
  if(a==='club'){selection=v;setup();return}if(a==='setup-tier'){setupTier=+v;query='';setup();return}if(a==='start'){state=newCareer(selection);tierView=club(state).tier;page='overview';save();render();return}if(a==='close'){document.querySelector('.modal-back')?.remove();return}
- if(a==='nav'){page=v;chosenSlot=null;if(v==='table')tierView=readClub().tier;render();return}if(a==='tier'){tierView=+v;render();return}
+ if(a==='nav'){page=v;chosenSlot=null;squadFilter='all';if(v==='table')tierView=readClub().tier;render();return}if(a==='tier'){tierView=+v;render();return}
  if(a==='sim'){advance(state);save();render();return}if(a==='skip'){while(state.week<maxWeeks(state)&&!nextFixture(state))advance(state);save();render();return}if(a==='rollover'){rollover(state);tierView=readClub().tier;save();render();return}
- if(a==='reshape'){
-  if(match.changeShape(document.querySelector('#match-shape').value))overlay();
+ if(a==='match-panel'){matchPanel=v;overlay();return}
+ if(a==='match-slot'&&match?.paused&&!match.ended){
+  const i=+v;
+  if(matchSlot===i){matchSlot=null;matchIncoming=null}
+  else if(matchSlot!==null&&match.swapSlots(matchSlot,i)){matchSlot=null;matchIncoming=null}
+  else{matchSlot=i;matchIncoming=null}
+  overlay();return;
+ }
+ if(a==='match-bench'&&match?.paused&&matchSlot!==null){
+  const q=match.bench.find(p=>p.id===v),off=match.sheet()[matchSlot];
+  if(canPlay(q,off.slot)&&match.subs.length<5)matchIncoming=v;
+  overlay();return;
+ }
+ if(a==='match-cancel'){matchSlot=null;matchIncoming=null;overlay();return}
+ if(a==='substitute'&&match?.paused){
+  const j=match.bench.findIndex(p=>p.id===matchIncoming);
+  if(matchSlot!==null&&match.substitute(matchSlot,j)){matchSlot=null;matchIncoming=null;overlay()}
   return;
  }
- if(a==='substitute'){
-  if(match.substitute(+document.querySelector('#outgoing').value,+document.querySelector('#incoming').value))overlay();
-  else document.querySelector('#sub-error').textContent='Goalkeepers can only swap with goalkeepers.';
-  return;
+ if(a==='play'){startMatch();return}if(a==='pause'){togglePause();return}if(a==='resume'){matchSlot=matchIncoming=null;match?.resume();overlay();return}if(a==='exit-match'){if(match?.ended){endMatch();return}match.paused=true;clearMatchInput();match.spacePress=null;match.aim=null;overlay('exit');return}if(a==='abandon'){clearMatchInput();resetTouch=null;cancelAnimationFrame(raf);match=null;render();return}if(a==='continue-match'){endMatch();return}
+ if(a==='filter'){squadFilter=v;render();return}
+ if(a==='slot'){
+  const i=+v,c=readClub(),xi=lineup(c);
+  if(chosenSlot===i)chosenSlot=null;
+  else if(chosenSlot!==null&&xi[i]&&replaceLineup(c,chosenSlot,xi[i].id)){chosenSlot=null;save()}
+  else{chosenSlot=i;squadFilter='all'}
+  render();return
  }
- if(a==='play'){startMatch();return}if(a==='pause'){togglePause();return}if(a==='resume'){match?.resume();overlay();return}if(a==='exit-match'){if(match?.ended){endMatch();return}match.paused=true;clearMatchInput();match.spacePress=null;match.aim=null;overlay('exit');return}if(a==='abandon'){clearMatchInput();resetTouch=null;cancelAnimationFrame(raf);match=null;render();return}if(a==='continue-match'){endMatch();return}
- if(a==='slot'){chosenSlot=chosenSlot===+v?null:+v;render();return}if(a==='auto'){readClub().lineup=[];chosenSlot=null;save();render();return}
- if(a==='replace'){let c=readClub(),xi=lineup(c),old=c.squad.find(p=>p.id===v);if(chosenSlot!==null&&old&&role(old.pos)===role(xi[chosenSlot].slot)){let ids=xi.map(p=>p.id),from=ids.indexOf(v);if(from>=0)ids[from]=ids[chosenSlot];ids[chosenSlot]=v;c.lineup=ids;chosenSlot=null;save();render()}return}
+ if(a==='auto'){readClub().lineup=[];chosenSlot=null;save();render();return}
+ if(a==='replace'){if(chosenSlot!==null&&replaceLineup(readClub(),chosenSlot,v)){chosenSlot=null;save();render()}return}
  if(a==='player'){let p=readClub().squad.find(p=>p.id===v);modal(esc(p.name),'<p>'+p.pos+' · Age '+p.age+' · Overall '+p.ovr+'</p><div class="attributes">'+[['Pace',p.pace],['Passing',p.pass],['Shooting',p.shot],['Defending',p.def],['Stamina',p.stamina]].map(([l,n])=>'<span>'+l+'<strong>'+n+'</strong></span>').join('')+'</div><p>Transfer offer: '+money(Math.round(p.fee*.65))+'</p>',btn('Close','close','secondary')+btn('Sell player','sell:'+p.id,'danger'));return}
  if(a==='sell'){notice=sell(state,v)?'Player sold. Transfer funds have been added.':'Cannot sell: minimum squad or position depth would be violated.';save();render();return}
  if(a==='promote'){notice=promote(state,v)?'Promoted to the senior squad. Choose your lineup in Squad.':'No space in the squad.';save();render();return}
@@ -108,7 +144,7 @@ function startMatch(){
  launchMatch(h,a,state.user,'career');
 }
 function pregameHtml(m,online){
- const p=projectMatch(m),[h,a]=m.clubs,team=(c,i)=>'<div class="intro-team side-'+i+'" style="--team-color:'+c.color+'">'+crest(c,'big')+'<strong>'+esc(c.name)+'</strong><small>'+c.formation+' · '+Math.round(p.teams[i].ovr)+' OVR</small></div>';
+ const p=projectMatch(m),[h,a]=m.clubs,team=(c,i)=>'<div class="intro-team side-'+i+'" style="--team-color:'+c.color+'">'+crest(c,'big')+'<strong>'+esc(c.name)+'</strong><small>'+c.formation+' · '+Math.round(p.teams[i].ovr)+' OVR</small><small class="intro-style">'+esc(m.tactic(i))+'</small></div>';
  const stat=(label,values)=>'<div class="intro-stat"><b>'+values[0]+'</b><span>'+label+'</span><b>'+values[1]+'</b></div>';
  const [hw,draw,aw]=p.odds;
  return '<section class="intro-stage" aria-label="Pre-match summary"><div class="intro-beams" aria-hidden="true"></div><div class="intro-panel"><div class="intro-eyebrow">TOUCHLINE <span> / </span> MATCH PREVIEW</div><div class="intro-fixture">'+team(h,0)+'<div class="intro-vs">VS</div>'+team(a,1)+'</div><div class="intro-projections"><div class="intro-odds"><span>'+esc(h.short)+' '+hw+'%</span><span>Draw '+draw+'%</span><span>'+aw+'% '+esc(a.short)+'</span></div><div class="intro-odds-bar" aria-hidden="true"><i style="width:'+hw+'%"></i><i style="width:'+draw+'%"></i><i style="width:'+aw+'%"></i></div>'+stat('Expected goals',p.goals.map(v=>v.toFixed(1)))+stat('Projected possession',p.possession.map(v=>v+'%'))+stat('Projected shots',p.shots)+stat('Attack rating',p.teams.map(t=>Math.round(t.attack)))+stat('Defense rating',p.teams.map(t=>Math.round(t.defense)))+'</div><div class="intro-footer"><small>Lineup-based estimates</small>'+(online?'<strong>Kickoff shortly</strong>':btn('Kick off','kickoff-now','small'))+'</div><div class="intro-timer" aria-hidden="true"><i></i></div></div></section>';
@@ -118,7 +154,7 @@ function highlightHtml(m,g,online){
  return '<section class="goal-presentation" aria-label="Goal highlight"><div class="goal-card"><div class="goal-club">'+crest(club,'sm')+'<div><strong id="goal-title">GOAL!</strong><small>'+esc(g.scorer)+' · '+g.minute+'′</small></div></div><div class="goal-score">'+g.score.join(' : ')+'</div></div><div class="replay-footer"><span id="replay-label">GOAL HIGHLIGHT</span><div class="replay-track"><i id="replay-progress"></i></div>'+(online?'':btn('Skip','skip-highlight','secondary small'))+'</div></section>';
 }
 function launchMatch(h,a,user,kind){
- matchSaved=false;rewardSummary=null;matchKind=kind;onlineLast=onlineSent=remoteInputAt=halfAt=0;onlineStartAt=performance.now();
+ matchSaved=false;rewardSummary=null;matchSlot=matchIncoming=null;matchPanel='team';matchKind=kind;onlineLast=onlineSent=remoteInputAt=halfAt=0;onlineStartAt=performance.now();
  const online=kind==='online',host=online&&room?.host;
  match=new SoccerMatch(h,a,user,{multiplayer:!!host,onEnd:(score)=>{completeMatch(score);if(host)room?.send(snapshot(match));overlay()}});
  match.intro=true;match.introUntil=performance.now()+INTRO_SECONDS*1000;
@@ -228,24 +264,34 @@ function launchMatch(h,a,user,kind){
  raf=requestAnimationFrame(frame);
 }
 function teamSheet(m){
- const odds=m.odds();
- const option=(p,i)=>'<option value="'+i+'">'+(p.slot||p.pos)+' · '+p.ovr+' OVR · '+esc(p.name)+(p.slot?' · '+Math.round(p.energy)+'% energy':'')+'</option>';
- const picker=(id,list)=>'<select aria-label="'+id+'" id="'+id+'" style="width:100%;padding:8px;background:#152637;color:white;border-radius:7px">'+list.map(option).join('')+'</select>';
- return (m.ended?'':'<p>Home '+odds[0]+'% · Draw '+odds[1]+'% · Away '+odds[2]+'%</p>')+
- (m.ended?'':'<div style="display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap"><label>Formation <select id="match-shape">'+Object.keys(FORMATIONS).map(f=>'<option '+(f===m.shape?'selected':'')+'>'+f+'</option>').join('')+'</select></label>'+btn('Apply','reshape','secondary small')+'</div><small>Current match only · '+m.shape+'</small>')+
- (!m.ended&&m.subs.length<5&&m.bench.length?'<div style="display:grid;gap:6px;margin:10px 0">Off · '+m.subs.length+'/5 substitutions'+picker('outgoing',m.ownPlayers(m.user))+'On'+picker('incoming',m.bench)+btn('Make substitution','substitute','secondary small')+'<small id="sub-error"></small></div>':'')+
- m.subs.map(x=>'<div style="font-size:12px">'+esc(x)+'</div>').join('');
+ const xi=m.sheet(),off=matchSlot!==null?xi[matchSlot]:null,on=m.bench.find(p=>p.id===matchIncoming),remaining=5-m.subs.length;
+ const reserve=[...m.bench].filter(p=>!off||canPlay(p,off.slot)).sort((a,b)=>off?positionFit(b,off.slot)-positionFit(a,off.slot)||b.ovr-a.ovr:b.ovr-a.ovr);
+ const compare=off?'<div class="sub-comparison"><div><small>Selected starter</small><strong>'+esc(off.name)+'</strong>'+playerSubtitle(off)+'<small>'+Math.round(off.energy)+'% energy</small>'+energyBar(off)+'</div><span class="sub-arrow">→</span><div><small>Replacement</small>'+(on?'<strong>'+esc(on.name)+'</strong>'+playerSubtitle(on)+'<small>100% energy · '+fitLabel(on,off.slot)+'</small>':'<strong>Choose a reserve</strong><small>Or tap another starter to swap positions.</small>')+'</div></div><div class="sub-buttons">'+btn('Cancel','match-cancel','secondary small')+'</div>':'<p class="selection-hint">Select a starter on the pitch. Tap a second starter to swap positions, or select a reserve to substitute.</p>';
+ return '<div class="team-management"><section class="match-lineup"><div class="formation-controls"><label>Formation<select id="match-shape" aria-label="Match formation">'+shapeOptions(m.shape)+'</select></label><label>Playing style<select id="match-tactic" aria-label="Match playing style">'+tacticOptions(m.tactic(m.user))+'</select></label></div><p class="tactic-description">'+esc(tacticProfile(m.tactic(m.user)).description)+'</p>'+pitchSheet(xi,m.shape,matchSlot,'match-slot',true)+'<small class="muted">Changes apply to this match only.</small></section><section class="match-reserves"><div class="card-header"><h3>Substitutes</h3><span class="tag '+(remaining?'good':'')+'">'+remaining+' / 5 left</span></div>'+compare+'<div class="match-bench-list">'+reserve.map(p=>'<button class="bench-player '+(p===on?'selected':'')+'" data-action="match-bench:'+p.id+'" '+(!off||!remaining?'disabled':'')+'><span class="roster-number">'+p.number+'</span><span class="roster-text"><strong>'+esc(p.name)+'</strong>'+playerSubtitle(p)+'<small>'+(off?fitLabel(p,off.slot):'100% energy')+'</small></span>'+(off?'<span class="bench-delta">'+(p.ovr-off.ovr>=0?'+':'')+(p.ovr-off.ovr)+'</span>':'')+'</button>').join('')+(reserve.length?'':'<p class="muted">No eligible reserves.</p>')+'</div>'+(m.subs.length?'<div class="sub-log"><h3>Changes made</h3>'+m.subs.map(x=>'<small>'+esc(x)+'</small>').join('')+'</div>':'')+'</section></div>';
 }
-function overlay(mode=''){let el=document.querySelector('#overlay');if(!el||!match)return;let m=match;if(!m.paused&&!m.ended){el.innerHTML='';return}clearMatchInput();let final=m.ended,half=m.half===2&&m.minute===45;
+function overlay(mode=''){
+ let el=document.querySelector('#overlay');if(!el||!match)return;let m=match;
+ if(!m.paused&&!m.ended){el.innerHTML='';return}
+ const oldScroll=el.querySelector('.tactics-modal')?.scrollTop||0;
+ clearMatchInput();let final=m.ended,half=m.half===2&&m.minute===45;
  if(matchKind==='online'&&!final){el.innerHTML='<div class="match-overlay"><div class="modal"><h2>Half time</h2><p>Second half begins shortly.</p></div></div>';return}
  let total=m.stats[0].possession+m.stats[1].possession||1;
- let stats=mode!=='exit'?'<div class="match-result-stats">'+[['Shots',m.stats[0].shots,m.stats[1].shots],['Saves',m.stats[0].saves,m.stats[1].saves],['Completed',m.stats[0].completed,m.stats[1].completed],['Passes',m.stats[0].passes,m.stats[1].passes],['Possession',Math.round(m.stats[0].possession/total*100)+'%',Math.round(m.stats[1].possession/total*100)+'%'],['Fouls',m.stats[0].fouls,m.stats[1].fouls],['Corners',m.stats[0].corners,m.stats[1].corners],['Throw-ins',m.stats[0].throws,m.stats[1].throws],['Tackles',m.stats[0].tackles,m.stats[1].tackles]].map(([l,h,a])=>'<strong>'+h+'</strong><span>'+l+'</span><strong>'+a+'</strong>').join('')+'</div>':'';
- el.innerHTML='<div class="match-overlay" style="grid-template-rows:minmax(0,1fr);overflow:auto"><div class="modal" style="max-height:100%;overflow:auto"><div class="eyebrow">'+(final?'Match complete':mode==='exit'?'Leave match?':half?'Half time':'Match paused')+'</div><div class="score-large">'+m.score.join(' — ')+'</div><p>'+esc(m.clubs[0].name)+' vs '+esc(m.clubs[1].name)+'</p>'+stats+(final&&m.goalLog.length?'<div class="final-goals"><strong>Goals</strong>'+m.goalLog.map(g=>'<div><small>'+g.minute+'′</small><span>'+esc(g.scorer)+'</span><b>'+g.score.join(' : ')+'</b></div>').join('')+'</div>':'')+(mode==='exit'||(matchKind==='online'&&!final)?'':teamSheet(m))+(final&&rewardSummary?rewardHtml(rewardSummary):'')+(mode==='exit'?'<p>Leaving now will discard the match. No result or progression will be saved.</p>':'')+'<div class="actions">'+(final?btn(matchKind==='career'?'Return to club':matchKind==='dream'?'Return to Dream Squad':'Back to online rooms','continue-match'):mode==='exit'?btn('Resume','resume')+btn('Discard match','abandon','danger'):btn(half?'Start second half':'Resume match','resume'))+'</div></div></div>';
+ let stats='<div class="match-result-stats">'+[['Shots',m.stats[0].shots,m.stats[1].shots],['Saves',m.stats[0].saves,m.stats[1].saves],['Completed',m.stats[0].completed,m.stats[1].completed],['Passes',m.stats[0].passes,m.stats[1].passes],['Possession',Math.round(m.stats[0].possession/total*100)+'%',Math.round(m.stats[1].possession/total*100)+'%'],['Fouls',m.stats[0].fouls,m.stats[1].fouls],['Corners',m.stats[0].corners,m.stats[1].corners],['Throw-ins',m.stats[0].throws,m.stats[1].throws],['Tackles',m.stats[0].tackles,m.stats[1].tackles]].map(([l,h,a])=>'<strong>'+h+'</strong><span>'+l+'</span><strong>'+a+'</strong>').join('')+'</div>';
+ const managing=!final&&mode!=='exit',tabs=managing?'<div class="management-tabs"><button data-action="match-panel:team" class="'+(matchPanel==='team'?'active':'')+'">Team management</button><button data-action="match-panel:stats" class="'+(matchPanel==='stats'?'active':'')+'">Match stats</button></div>':'';
+ const score='<div class="pause-score"><div><div class="eyebrow">'+(final?'Match complete':mode==='exit'?'Leave match?':half?'Half time':'Match paused')+'</div><div class="pause-teams">'+esc(m.clubs[0].name)+' vs '+esc(m.clubs[1].name)+'</div></div><div class="score-large">'+m.score.join(' — ')+'</div></div>';
+ let body=mode==='exit'?'<p>Leaving now will discard the match. No result or progression will be saved.</p>':managing?(matchPanel==='team'?teamSheet(m):'<p>Win probabilities · '+m.odds().join('% / ')+'%</p>'+stats):stats+(m.goalLog.length?'<div class="final-goals"><strong>Goals</strong>'+m.goalLog.map(g=>'<div><small>'+g.minute+'′</small><span>'+esc(g.scorer)+'</span><b>'+g.score.join(' : ')+'</b></div>').join('')+'</div>':'')+(m.subs.length?'<div class="sub-log">'+m.subs.map(x=>'<small>'+esc(x)+'</small>').join('')+'</div>':'')+(rewardSummary?rewardHtml(rewardSummary):'');
+ el.innerHTML='<div class="match-overlay" style="grid-template-rows:minmax(0,1fr);overflow:auto"><div class="modal '+(managing?'tactics-modal':'')+'" style="max-height:100%;overflow:auto">'+score+tabs+body+'<div class="actions '+(managing?'management-footer':'')+'">'+(final?btn(matchKind==='career'?'Return to club':matchKind==='dream'?'Return to Dream Squad':'Back to online rooms','continue-match'):mode==='exit'?btn('Resume','resume')+btn('Discard match','abandon','danger'):(matchPanel==='team'&&matchIncoming!==null?btn('Confirm substitution','substitute')+btn(half?'Start second half':'Resume match','resume','secondary'):btn(half?'Start second half':'Resume match','resume')))+'</div></div></div>';
+ if(managing){
+  const modal=el.querySelector('.tactics-modal');modal.scrollTop=oldScroll;
+  const shape=el.querySelector('#match-shape'),tactic=el.querySelector('#match-tactic');
+  if(shape)shape.onchange=()=>{if(m.changeShape(shape.value)){matchSlot=matchIncoming=null;overlay()}};
+  if(tactic)tactic.onchange=()=>{if(m.changeTactic(tactic.value))overlay()};
+ }
 }
 function clearMatchInput(){match?.clearInput();resetTouch?.()}
 function togglePause(){if(!match||match.intro||match.ended||matchKind==='online')return;match.paused=!match.paused;clearMatchInput();match.spacePress=null;match.aim=null;overlay()}
 function endMatch(){clearMatchInput();resetTouch=null;cancelAnimationFrame(raf);match=null;page='overview';if(matchKind==='online'){closeRoom();roomStatus='Match complete.'}matchKind='career';render()}
-window.addEventListener('keydown',e=>{if(!match)return;if(e.target.tagName==='SELECT')return;if(match.intro||match.highlight)return;let k=e.key.toLowerCase();if(['arrowup','arrowdown','arrowleft','arrowright','w','a','s','d','shift',' ','x','z','c','e','f','q','escape','p'].includes(k)){e.preventDefault();if(k==='escape'||k==='p'){if(!e.repeat)togglePause();return}if(k===' '){if(!e.repeat)sendSpace();return}match.input.add(k);if(!e.repeat)sendAction(k==='e'?'shoot':k==='f'?'pass':k)}})
+window.addEventListener('keydown',e=>{if(!match)return;if(['SELECT','INPUT','TEXTAREA'].includes(e.target.tagName))return;if(match.intro||match.highlight)return;let k=e.key.toLowerCase();if(match.paused&&k!=='escape'&&k!=='p')return;if(['arrowup','arrowdown','arrowleft','arrowright','w','a','s','d','shift',' ','x','z','c','e','f','q','escape','p'].includes(k)){e.preventDefault();if(k==='escape'||k==='p'){if(!e.repeat)togglePause();return}if(k===' '){if(!e.repeat)sendSpace();return}match.input.add(k);if(!e.repeat)sendAction(k==='e'?'shoot':k==='f'?'pass':k)}})
 window.addEventListener('keyup',e=>match?.input.delete(e.key.toLowerCase()));window.addEventListener('blur',()=>{if(match&&!match.ended){clearMatchInput();match.spacePress=null;match.aim=null;if(matchKind!=='online'&&!match.intro&&!match.highlight){match.paused=true;overlay()}else if(room&&!room.host)room.send({type:'input',keys:[],stick:{x:0,y:0}})}});
 function completeMatch(score){
  if(matchSaved||!match)return;
@@ -259,30 +305,36 @@ function completeMatch(score){
 function rewardHtml(r){return '<div class="dream-reward"><strong>'+(r.gf>r.ga?'Victory':r.gf===r.ga?'Draw':'Defeat')+' rewards</strong><div>+'+r.coins+' coins · +'+r.scouts+' scout credits · +'+r.xp+' XP per used player</div>'+(r.upgraded.length?'<small>Improved: '+esc(r.upgraded.join(', '))+'</small>':'')+'</div>'}
 function modeShell(title,body){return '<main class="setup mode-page">'+brand()+modeNav()+'<div class="toolbar mode-title"><div><div class="eyebrow">Touchline</div><h1>'+title+'</h1></div></div>'+(notice?'<div class="notice">'+esc(notice)+'</div>':'')+body+'</main>'}
 function playerCard(p,action,label,disabled=false){
- return '<div class="card dream-player"><div class="player-top"><div class="portrait">'+esc(p.pos)+'</div><div><h3>'+esc(p.name)+'</h3><small>Potential '+p.potential+' · '+p.appearances+' matches</small></div><span class="rating">'+p.ovr+'</span></div><div class="attributes">'+[['PAC',p.pace],['PAS',p.pass],['SHO',p.shot],['DEF',p.def],['STA',p.stamina]].map(([k,v])=>'<span>'+k+'<strong>'+v+'</strong></span>').join('')+'</div><small>'+(p.ovr>=p.potential?'Maximum potential':p.xp+' / '+xpNeeded(p)+' XP')+'</small><progress value="'+(p.ovr>=p.potential?1:p.xp)+'" max="'+(p.ovr>=p.potential?1:xpNeeded(p))+'"></progress><button class="btn small" data-action="'+action+'" '+(disabled?'disabled':'')+'>'+label+'</button></div>';
+ return '<div class="card dream-player"><div class="player-top"><div class="portrait">'+esc(p.pos)+'</div><div><h3>'+esc(p.name)+'</h3>'+playerSubtitle(p)+'<small>Potential '+p.potential+' · '+p.appearances+' matches</small></div><span class="rating">'+p.ovr+'</span></div><div class="attributes">'+[['PAC',p.pace],['PAS',p.pass],['SHO',p.shot],['DEF',p.def],['STA',p.stamina]].map(([k,v])=>'<span>'+k+'<strong>'+v+'</strong></span>').join('')+'</div><small>'+(p.ovr>=p.potential?'Maximum potential':p.xp+' / '+xpNeeded(p)+' XP')+'</small><progress value="'+(p.ovr>=p.potential?1:p.xp)+'" max="'+(p.ovr>=p.potential?1:xpNeeded(p))+'"></progress><button class="btn small" data-action="'+action+'" '+(disabled?'disabled':'')+'>'+label+'</button></div>';
 }
 function renderDream(){
  saveDream(dream);
- const c=dream.club,xi=lineup(c),selected=dreamSlot!==null?xi[dreamSlot]:null,ids=new Set(xi.map(p=>p.id));
+ const c=dream.club;
  const stats='<div class="grid4 dream-stats">'+[['Squad OVR',Math.round(teamPower(c)),'Starting XI'],['Record',dream.w+'–'+dream.d+'–'+dream.l,'W · D · L'],['Coins',dream.coins,'Earned in matches'],['Scout credits',dream.scouts,'3 for a new signing']].map(([l,v,sub])=>'<div class="stat"><div class="eyebrow">'+l+'</div><strong>'+v+'</strong><small>'+sub+'</small></div>').join('')+'</div>';
  const tabs='<div class="tabs">'+[['team','Starting XI'],['club','Player collection'],['scout','Scouting'],['results','Results']].map(([id,n])=>'<button class="'+(dreamTab===id?'active':'')+'" data-action="dream-tab:'+id+'">'+n+'</button>').join('')+'</div>';
  let content='';
- if(dreamTab==='team')content='<div class="two"><section class="card"><div class="card-header"><h2>Starting XI</h2><select id="dream-formation">'+Object.keys(FORMATIONS).map(f=>'<option '+(f===c.formation?'selected':'')+'>'+f+'</option>').join('')+'</select></div><div class="pitch"><div class="circle"></div>'+xi.map((p,i)=>'<button class="slot '+(dreamSlot===i?'selected':'')+'" style="left:'+slots[c.formation][i][0]*100+'%;top:'+slots[c.formation][i][1]*100+'%" data-action="dream-slot:'+i+'"><span class="number">'+p.ovr+'</span><small>'+p.slot+' · '+esc(p.name.split(' ').at(-1))+'</small></button>').join('')+'</div><div class="actions">'+btn('Auto select XI','dream-auto','secondary small')+'<select id="dream-tactic">'+['Balanced','High press','Defensive'].map(t=>'<option '+(t===c.tactic?'selected':'')+'>'+t+'</option>').join('')+'</select></div></section><section class="card"><div class="card-header"><h2>'+ (selected?'Replace '+selected.slot:'Squad')+'</h2><span class="tag">'+c.squad.length+'/60</span></div><small>Select a pitch position, then choose a player.</small><div class="table-wrap"><table><thead><tr><th>Player</th><th>POS</th><th>OVR</th><th></th></tr></thead><tbody>'+[...c.squad].sort((a,b)=>b.ovr-a.ovr).filter(p=>!selected||role(p.pos)===role(selected.slot)).map(p=>'<tr><td>'+esc(p.name)+'<br><small>'+(ids.has(p.id)?'Starting XI':'Reserve')+'</small></td><td>'+p.pos+'</td><td>'+p.ovr+'</td><td>'+(selected?btn('Select','dream-replace:'+p.id,'small'):btn('View','dream-details:'+p.id,'secondary small'))+'</td></tr>').join('')+'</tbody></table></div></section></div>';
+ if(dreamTab==='team')content=squadEditor(c,dreamSlot,'dream',dreamFilter);
  if(dreamTab==='club')content='<div class="card-header"><h2>Player collection</h2><span class="tag">'+c.squad.length+'/60 players</span></div><p class="muted">Players develop through match XP. Spend 120 earned coins for one additional OVR, up to potential.</p><div class="market-grid">'+[...c.squad].sort((a,b)=>b.ovr-a.ovr).map(p=>playerCard(p,'dream-details:'+p.id,'Player details')).join('')+'</div>';
  if(dreamTab==='scout')content='<section class="card"><h2>Scout new talent</h2><p>Win: 3 credits · Draw: 2 · Loss: 1. Spend 3 credits to choose one of three free recruits. Your scouts find stronger players as you win more matches.</p>'+(dream.offers?'Choose one signing below.':c.squad.length>=60?'Squad full. Release a reserve from Player collection.':'<button class="btn" data-action="dream-scout" '+(dream.scouts<3?'disabled':'')+'>Scout 3 players · 3 credits</button>')+'</section>'+(dream.offers?'<div class="market-grid">'+dream.offers.map(p=>playerCard(p,'dream-claim:'+p.id,'Sign player')).join('')+'</div>':'');
  if(dreamTab==='results')content='<section class="card"><h2>Match history</h2>'+(dream.history.length?dream.history.map(r=>'<div class="line"><div><strong>'+r.gf+' – '+r.ga+'</strong> <span class="tag">'+(r.gf>r.ga?'WIN':r.gf===r.ga?'DRAW':'LOSS')+'</span><br><small>'+(r.online?'Online':'AI challenge')+' · +'+r.coins+' coins · +'+r.xp+' XP</small></div><small>+'+r.scouts+' scout credits</small></div>').join(''):'<p>No matches yet. Play your first challenge.</p>')+'</section>';
  app.innerHTML=modeShell('Dream Squad','<section class="hero dream-hero"><div><div class="eyebrow">Earn every signing</div><h2>'+esc(c.name)+'</h2><p>Build a team from scratch. Play matches to discover recruits, earn training coins and level up your XI.</p><div class="actions">'+btn('▶ Play AI challenge','dream-play')+btn('Play a friend','dream-online','secondary')+'</div></div><div class="dream-emblem">'+crest(c,'big')+'<input id="dream-name" maxlength="30" aria-label="Squad name" value="'+esc(c.name)+'"><small>Custom club name</small></div></section>'+stats+'<div class="toolbar">'+tabs+'</div>'+content);
  const name=document.querySelector('#dream-name');name.onchange=()=>{c.name=name.value.trim().slice(0,30)||'Dream Squad';c.short=c.name.split(/\s+/).map(w=>w[0]).join('').toUpperCase().slice(0,4)||'DS';saveDream(dream);renderDream()};
  const f=document.querySelector('#dream-formation'),t=document.querySelector('#dream-tactic');
- if(f)f.onchange=()=>{c.formation=f.value;c.lineup=[];dreamSlot=null;saveDream(dream);renderDream()};
- if(t)t.onchange=()=>{c.tactic=t.value;saveDream(dream)};
+ if(f)f.onchange=()=>{reshapeLineup(c,f.value);dreamSlot=null;saveDream(dream);renderDream()};
+ if(t)t.onchange=()=>{c.tactic=t.value;saveDream(dream);renderDream()};
 }
 function handleDream(a,v){
  const c=dream.club,p=c.squad.find(p=>p.id===v);
- if(a==='dream-tab'){dreamTab=v;dreamSlot=null}
- else if(a==='dream-slot'){dreamSlot=dreamSlot===+v?null:+v}
+ if(a==='dream-tab'){dreamTab=v;dreamSlot=null;dreamFilter='all'}
+ else if(a==='dream-filter'){dreamFilter=v}
+ else if(a==='dream-slot'){
+  const i=+v,xi=lineup(c);
+  if(dreamSlot===i)dreamSlot=null;
+  else if(dreamSlot!==null&&xi[i]&&replaceLineup(c,dreamSlot,xi[i].id))dreamSlot=null;
+  else{dreamSlot=i;dreamFilter='all'}
+ }
  else if(a==='dream-auto'){c.lineup=[];dreamSlot=null}
- else if(a==='dream-replace'&&p&&dreamSlot!==null){const ids=lineup(c).map(p=>p.id),index=ids.indexOf(v);if(role(p.pos)===role(FORMATIONS[c.formation][dreamSlot])){if(index>=0)ids[index]=ids[dreamSlot];ids[dreamSlot]=v;c.lineup=ids;dreamSlot=null}}
+ else if(a==='dream-replace'&&p&&dreamSlot!==null){if(replaceLineup(c,dreamSlot,v))dreamSlot=null}
  else if(a==='dream-play'){mode='dream';return launchMatch(c,opponent(dream),c.id,'dream')}
  else if(a==='dream-online'){roomTeam='dream';mode='online';return render()}
  else if(a==='dream-scout'){if(!scout(dream))notice='You need three scout credits and squad space.'}

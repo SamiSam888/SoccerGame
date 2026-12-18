@@ -21,7 +21,7 @@ Both desktop and mobile have an on-pitch joystick and compact two-row Pass/Tackl
 - Esc or P: pause
 - Tap/click a teammate to pass. Use Switch to change selected players on defense. Tap the attacking goal or swipe toward it to aim a shot. Touch controls are available on mobile devices.
 
-Matches last four real minutes with a extra-large, horizontally and vertically scrolling pitch, with halftime, side changes, goals, keeper saves, corners, throw-ins and goal kicks. Build your starting XI, choose four formations and three team strategies, sign or sell players, and play or simulate every round. At season end, three clubs move each way between adjacent divisions. Teams play home and away in a single table per tier. Generated player names, ratings, wages (informational only), club colors, crests, budgets, fixtures, and the promotion system are fictional game data. The game is not affiliated with MLS, USL, or any clubs.
+Matches last four real minutes with a extra-large, horizontally and vertically scrolling pitch, with halftime, side changes, goals, keeper saves, corners, throw-ins and goal kicks. Build your starting XI, choose four formations and seven team strategies, sign or sell players, and play or simulate every round. At season end, three clubs move each way between adjacent divisions. Teams play home and away in a single table per tier. Generated player names, ratings, wages (informational only), club colors, crests, budgets, fixtures, and the promotion system are fictional game data. The game is not affiliated with MLS, USL, or any clubs.
 
 ## Verification
 ```sh
@@ -34,7 +34,7 @@ Tests cover league counts, unique starting lineups, round-robin scheduling, comp
 - https://www.uslsoccer.com/news_article/show/1351434-usl-league-one-announces-competition-format-for-2026-season
 - https://www.uslleaguetwo.com/news_article/show/1354187
 
-The USL League Two lineup is a playable selection, not the entire real-world 158-club field. All real-world team names are used for identification only. The simulation is deliberately arcade-oriented rather than a complete reproduction of the Laws of the Game (no offsides, cards, penalty kicks, or substitutions during a match).
+The USL League Two lineup is a playable selection, not the entire real-world 158-club field. All real-world team names are used for identification only. The simulation is deliberately arcade-oriented rather than a complete reproduction of the Laws of the Game (no offsides or cards).
 
 
 ## Dream Squad
@@ -49,7 +49,7 @@ Rooms use PeerJS (pinned client 1.5.5) and its public cloud signaling service; t
 On a phone or touch device, matches use a full-viewport pitch, a compact score/clock, an analog left-thumb joystick, and floating Pass/Tackle, Shoot, Switch and Sprint buttons. Drag the joystick in any direction; dragging farther increases movement speed and releasing centers it. Hold Sprint with your other thumb. Tap Shoot a second time in the green timing zone. Rotate your phone to landscape for a wider view of the field. Keyboard controls are unchanged on desktop; append `?touch=1` to the game URL to use the touch HUD on a computer.
 
 ## Match tempo and selection
-Player movement, ball travel and AI decisions run at 72% of the previous simulation speed; the five-minute match clock is unchanged. A player stays selected until your team receives possession with another player or you tap Switch (Q). A pass in flight does not change control; if it is intercepted, your current player stays selected. The camera follows that player using a dead zone and bounded smooth panning, with a ball-direction indicator when the ball leaves the screen. The timed shot meter now gives 0.94 seconds before it automatically completes.
+Player movement, ball travel and AI decisions run at 72% of the previous simulation speed; the five-minute match clock is unchanged. A player stays selected until your team receives possession with another player or you tap Switch (Q). A pass in flight does not change control; if it is intercepted, your current player stays selected. The camera follows the ball using a dead zone, velocity look-ahead and bounded smooth panning. Switching players no longer changes the camera focus; a direction marker indicates the selected player if they leave the screen. The timed shot meter now gives 0.94 seconds before it automatically completes.
 
 Corner crosses can be contested and headed clear; first-time headers have less power and accuracy, keepers can parry into play, and repeated AI corners use a short routine.
 
@@ -57,3 +57,11 @@ Matches open with an animated preview of lineup-based win probabilities, estimat
 
 ## Team tactics
 Off-ball attackers look for open pockets and clear passing lanes, with staggered forward runs, a nearby midfield outlet, and an overlapping fullback in balanced and high-press tactics. Center backs and a holding midfielder remain behind the ball. Defending teams use a zonal shape with one presser, one cover player and limited close marking; after a turnover, teammates sprint back into defensive shape. Both sides use the same AI challenge rules. Computer-controlled attackers need time to settle the ball after winning possession, shot quality depends on angle, distance and pressure, and defenders can block shots immediately after the kick.
+
+
+## Squad management and tactical identities
+Career and Dream Squad share a formation board and filterable roster. Select a position and tap another starter to swap, or choose a reserve to start. Overall ratings appear beneath names, with natural and related position indicators. Changing formation retains your selected eleven; Best XI reselects automatically. Any outfield player may be placed out of position, but goalkeepers remain separate.
+
+Pause an offline match to open Team management: make position swaps, change the formation and playing style, or select a starter and a reserve, compare their rating and fitness, then confirm a substitution. Five substitutions are allowed, and replaced players cannot return. Player changes during a match do not overwrite a career's saved starting XI. Both players choose their own lineup before online matches; live online substitutions remain unavailable.
+
+AI clubs receive one of seven stable, fictional play styles: Balanced, Possession, High press, Defensive, Wing play, Central attack, Counterattack. Styles affect pressing, defensive line depth, passing preferences, attacking width, overlapping runs and dribbling decisions, rather than simply changing a difficulty number. They are displayed in the fixture preview; older saves acquire AI tactical identities automatically without changing the user's own tactic.
