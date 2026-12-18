@@ -88,7 +88,7 @@ export class SoccerMatch{
  ownPlayers(side){return this.players.filter(p=>p.side===side)}
  nearest(side,point,excludeKeeper=true){return this.ownPlayers(side).filter(p=>!excludeKeeper||p.slot!=='GK').sort((a,b)=>dist(a,point)-dist(b,point))[0]}
  kickoff(side){this.piece=null;this.planAt=0;
-  this.players.forEach(p=>{let h=this.homePos(p);p.x=this.dir(p.side)>0?Math.min(h.x,CX-35):Math.max(h.x,CX+35);if(p.slot==='GK')p.x=this.goalX(1-p.side)+this.dir(p.side)*23;p.y=h.y;p.vx=p.vy=0;p.think=0;p.dive=0;p.challenge=0;});
+  this.players.forEach(p=>{let h=this.homePos(p);p.x=this.dir(p.side)>0?Math.min(h.x,CX-35):Math.max(h.x,CX+35);if(p.slot==='GK')p.x=this.goalX(1-p.side)+this.dir(p.side)*23;p.y=h.y;p.vx=p.vy=0;p.face=this.dir(p.side);p.dribbleX=p.face;p.dribbleY=0;p.think=0;p.dive=0;p.challenge=0;});
   let p=this.ownPlayers(side).find(p=>p.slot==='ST')||this.ownPlayers(side)[9];p.x=CX-this.dir(side)*9;p.y=CY;
   this.ball.x=CX;this.ball.y=CY;this.ball.owner=null;this.userPassTarget=null;this.spacePress=this.buffer=null;this.give(p,1.4);this.restart=null;this.updateActive();
   // Kickoffs may reposition the formation, but do not snap the camera or
@@ -100,7 +100,7 @@ export class SoccerMatch{
   if(b.owner!==p)this.possessionSerial++;
   if(b.last!=null&&b.last!==p.side)shield=Math.max(shield,1.15);
   else shield=Math.max(shield,.48);
-  b.owner=p;b.vx=b.vy=0;b.target=null;b.kind='';b.last=p.side;b.lock=0;this.userPassTarget=null;p.shield=shield;p.think=this.isHuman(p.side)?.08:.16;this.updateActive()}
+  b.owner=p;b.vx=b.vy=0;b.target=null;b.kind='';b.last=p.side;b.lock=0;this.userPassTarget=null;this.syncBall(p);p.shield=shield;p.think=this.isHuman(p.side)?.08:.16;this.updateActive()}
  current(){this.updateActive();return this.active}
  switch(){
   const now=this.current(),owner=this.ball.owner;
@@ -183,13 +183,15 @@ export class SoccerMatch{
  }
  choosePass(p,human,through=false){
   let d=this.dir(p.side),m=this.movement(),aim=human&&(m.x||m.y)?vec(m.x,m.y):{x:d,y:0};
+  const directional=human&&Math.hypot(m.x,m.y)>.15;
   let candidates=this.ownPlayers(p.side).filter(q=>q!==p&&q.slot!=='GK');
   return candidates.map(q=>{let dd=dist(p,q),v=vec(q.x-p.x,q.y-p.y),op=this.nearest(1-p.side,q,false),open=dist(op,q),forward=(q.x-p.x)*d;
   const blocked=!human&&this.ownPlayers(1-p.side).some(r=>{
    const x=r.x-p.x,y=r.y-p.y,t=x*v.x+y*v.y;
    return t>0&&t<dd&&Math.abs(x*v.y-y*v.x)<22+Math.min(23,t*.08);
   });
-  return {q,s:(blocked?-400:0)+(human?0:clamp(forward,-250,450)*.67-Math.abs(q.y-CY)*.31-Math.max(0,dd-350)*.5)+(v.x*aim.x+v.y*aim.y)*(human?130:55)+Math.min(open,185)*.90-Math.abs(dd-(through?310:220))*.21+(forward>0?16:0)-(dd<42?70:0)-(dd>700?120:0)};}).sort((a,b)=>b.s-a.s)[0]?.q;
+  const alignment=v.x*aim.x+v.y*aim.y;
+  return {q,s:(directional&&alignment<.12?-350:0)+(blocked?-400:0)+(human?0:clamp(forward,-250,450)*.67-Math.abs(q.y-CY)*.31-Math.max(0,dd-350)*.5)+alignment*(directional?310:human?130:55)+Math.min(open,185)*.90-Math.abs(dd-(through?310:220))*.21+(forward>0?16:0)-(dd<42?70:0)-(dd>700?120:0)};}).sort((a,b)=>b.s-a.s)[0]?.q;
  }
  kick(p,x,y,speed,kind,target=null){let b=this.ball;
   b.delivery=this.piece?.type;this.piece=null;b.over=false;
@@ -252,20 +254,35 @@ export class SoccerMatch{
   this.kick(p,gx+this.dir(p.side)*35,aimY,power,'shot');this.stats[p.side].shots++;
   this.eventMsg(timing?timing.label+' · '+p.name.split(' ').at(-1):p.name.split(' ').at(-1)+' shoots!');
  }
+ // The ball is always carried in the direction of travel, including vertical
+ // dribbles. Retain the last heading when a player stops to shield it.
+ dribbleHeading(p){
+  return Math.hypot(p.vx,p.vy)>1?vec(p.vx,p.vy):vec(p.dribbleX??p.face??this.dir(p.side),p.dribbleY??0);
+ }
+ dribblePoint(p){
+  const h=this.dribbleHeading(p),reach=15+Math.sin(p.phase||0)*2;
+  return {x:p.x+h.x*reach,y:p.y+h.y*reach+5};
+ }
+ syncBall(p){const at=this.dribblePoint(p);this.ball.x=at.x;this.ball.y=at.y}
+ tackleReach(p,o,human=false){
+  const h=this.dribbleHeading(o),b=this.dribblePoint(o);
+  const forward=(p.x-o.x)*h.x+(p.y-o.y)*h.y;
+  // A pursuer cannot reach through the carrier's body, even at close range.
+  // A square side challenge or an interception from in front can win it.
+  return forward>=-0.01&&dist(p,b)<=(human?26:this.isHuman(p.side)?20:23)&&dist(p,o)<=38;
+ }
  tackle(p,human=false){
   const o=this.ball.owner;
   if(!o||o.side===p.side)return;
-  const d=dist(p,o);
+  const d=dist(p,o),reachable=this.tackleReach(p,o,human);
   if(human){
-   if(d>80)return;
-   if(o.shield>0||d>47||p.challenge>0){
+   if(d>65)return;
+   if(o.shield>0||!reachable||p.challenge>0){
     this.buffer={p,o,until:this.tick+.34};
     return;
    }
    this.buffer=null;
-   const v=vec(o.x-p.x,o.y-p.y),step=clamp(d-16,0,19);
-   p.x+=v.x*step;p.y+=v.y*step;
-  }else if(d>(this.isHuman(p.side)?30:38)||o.shield>0||p.think>.02||p.challenge>0)return;
+  }else if(!reachable||o.shield>0||p.think>.02||p.challenge>0)return;
   p.challenge=human?.43:this.isHuman(p.side)?.73:.48;p.think=p.challenge;p.anim=.25;
   const edge=skill(p,'def')-o.ovr;
   const chance=human?clamp(.84+edge*.008+(d<32?.10:0),.64,.98):clamp((this.isHuman(p.side)?.44:.66)+edge*.012,.22,.95);
@@ -282,7 +299,7 @@ export class SoccerMatch{
   let d=Math.hypot(x,y),v=vec(x,y),speed=1.10*(86+(skill(p,"pace")-72)*.88)*1.12*(p.slot==='GK'?.78:1)*(this.ball.owner===p?.93:1)*(sprint?1.30:1)*(.78+p.energy*.0022)*throttle;
   if(d<3){p.vx=p.vy=0;p.energy=clamp(p.energy+3*dt,22,100);return}
   p.phase=(p.phase||0)+speed*dt*.155;
-  p.vx=v.x*speed;p.vy=v.y*speed;p.x=clamp(p.x+p.vx*dt,L+6,R-6);p.y=clamp(p.y+p.vy*dt,T+6,B-6);if(Math.abs(v.x)>.1)p.face=v.x>0?1:-1;
+  p.vx=v.x*speed;p.vy=v.y*speed;p.x=clamp(p.x+p.vx*dt,L+6,R-6);p.y=clamp(p.y+p.vy*dt,T+6,B-6);p.dribbleX=v.x;p.dribbleY=v.y;if(Math.abs(v.x)>.1)p.face=v.x>0?1:-1;
   p.energy=clamp(p.energy+(sprint?-4.5*(1-(skill(p,"stamina")-72)*.012):2.5)*dt,22,100);
  }
  changeShape(name){
@@ -416,14 +433,24 @@ export class SoccerMatch{
   if(!b.owner&&b.target===p){this.move(p,b.x+b.vx*.10-p.x,b.y+b.vy*.10-p.y,dt,true);return}
   const carrier=b.owner||b,range=dist(p,carrier);
   const danger=Math.abs(b.x-this.goalX(1-p.side))<390;
-  if(opp&&range<(this.isHuman(p.side)?30:38)&&carrier.shield<=0){
+  if(opp&&range<=38&&carrier.shield<=0){
    this.tackle(p);if(b.owner===p)return;
   }
   if(!has&&(opp||!b.owner)&&(p.job==='press'||(opp&&range<46))){
    const lead=clamp(range/410,.04,.52);
    const gap=opp?(carrier.shield>0?25:7):0;
    const time=opp?lead:Math.min(.14,range/(Math.hypot(b.vx,b.vy)||1));
-   this.move(p,carrier.x+carrier.vx*time-d*gap-p.x,carrier.y+carrier.vy*time-p.y,dt,range>36);
+   if(opp){
+    const h=this.dribbleHeading(carrier),rx=p.x-carrier.x,ry=p.y-carrier.y,along=rx*h.x+ry*h.y;
+    const cross=rx*(-h.y)+ry*h.x,flank=cross<0?-1:1;
+    const ball=this.dribblePoint(carrier);
+    // When chasing from behind, take a route around the carrier rather than
+    // overlapping them or stealing through their back.
+    const side=along<1?flank*(Math.abs(cross)<15?30:24):0;
+    const tx=ball.x+carrier.vx*time+h.x*gap-h.y*side;
+    const ty=ball.y+carrier.vy*time+h.y*gap+h.x*side;
+    this.move(p,tx-p.x,ty-p.y,dt,range>24);
+   }else this.move(p,carrier.x+carrier.vx*time-p.x,carrier.y+carrier.vy*time-p.y,dt,range>36);
    return;
   }
   let tx=p.tx,ty=p.ty;
@@ -562,7 +589,7 @@ export class SoccerMatch{
   const tryBuffer=()=>{const pending=this.buffer;
    if(pending){const {p,o,until}=pending;
     if(this.tick>until||this.current()!==p||this.ball.owner!==o)this.buffer=null;
-    else if(o.shield<=0&&!(p.challenge>0)&&dist(p,o)<=47)this.tackle(p,true);
+    else if(o.shield<=0&&!(p.challenge>0)&&this.tackleReach(p,o,true))this.tackle(p,true);
    }
   };
   tryBuffer();if(this.multiplayer)this.withControl(1-this.user,tryBuffer);
@@ -573,7 +600,7 @@ export class SoccerMatch{
   }};
   if(this.multiplayer){for(const side of [0,1])this.withControl(side,()=>moveTeam(this.ownPlayers(side)))}else moveTeam(this.players);
   if(this.restart)return;
-  let b=this.ball;if(b.owner){let p=b.owner;b.x=p.x+p.face*(12+Math.sin(p.phase||0)*2);b.y=p.y+5;this.stats[p.side].possession+=dt;return}
+  let b=this.ball;if(b.owner){let p=b.owner;this.syncBall(p);this.stats[p.side].possession+=dt;return}
   b.lock=Math.max(0,b.lock-dt);let ox=b.x,oy=b.y;
   if(b.kind==='pass'&&b.decel){
    const speed=Math.hypot(b.vx,b.vy);

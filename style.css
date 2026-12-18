@@ -142,3 +142,41 @@ body:has(.match-view.is-touch){overflow:hidden;overscroll-behavior:none}
 @media(max-height:330px) and (orientation:landscape){
  .match-view.is-touch .touch-actions{transform:scale(.82);transform-origin:bottom right}
 }
+
+
+/* The joystick and action buttons are also available on mouse/keyboard PCs.
+   They overlay the pitch rather than shrinking the visible field. */
+.match-view:not(.is-touch) .touch-controls{
+ position:absolute;inset:0;display:block;max-width:none;margin:0;padding:0;
+ pointer-events:none;z-index:3;user-select:none;
+}
+.match-view:not(.is-touch) .joystick{
+ position:absolute;left:17px;bottom:16px;width:clamp(94px,15%,129px);height:auto;aspect-ratio:1;
+ min-width:0;min-height:0;display:grid;place-items:center;padding:0;
+ border:2px solid #d7ead199;border-radius:50%;background:#0c212a80;
+ box-shadow:0 4px 12px #0b25294d,inset 0 0 0 7px #0d20262c;
+ pointer-events:auto;touch-action:none;cursor:grab;
+}
+.match-view:not(.is-touch) .joystick.engaged{background:#0c212ab0;border-color:#d5f79bcc;cursor:grabbing}
+.match-view:not(.is-touch) .touch-actions{
+ position:absolute;right:17px;bottom:15px;width:152px;height:142px;
+ display:block;pointer-events:none;
+}
+.match-view:not(.is-touch) .touch-actions button{
+ position:absolute;display:grid;place-items:center;pointer-events:auto;
+ min-width:0;min-height:0;padding:0;border-radius:50%;font:800 12px/1 var(--font);
+ background:#132a36bc;color:#fff;border:1.5px solid #e8f6d699;
+ box-shadow:0 3px 8px #09253150;touch-action:none;
+}
+.match-view:not(.is-touch) .touch-actions [data-key="shift"]{width:49px;height:49px;left:5px;top:4px}
+.match-view:not(.is-touch) .touch-actions [data-key="q"]{width:49px;height:49px;right:9px;top:0}
+.match-view:not(.is-touch) .touch-actions [data-key="pass"]{width:68px;height:68px;left:0;bottom:0;background:#163f36d9;color:#e6f8df}
+.match-view:not(.is-touch) .touch-actions [data-key="shoot"]{width:72px;height:72px;right:0;bottom:12px;background:#c8f36de6;color:#172c1e}
+.match-view:not(.is-touch) .touch-actions button:hover{filter:brightness(1.18);border-color:#fff}
+.match-view:not(.is-touch) .touch-actions button.held{transform:scale(.94);filter:brightness(1.24)}
+.match-view .stadium:has(.match-overlay) .touch-controls{visibility:hidden;pointer-events:none}
+.match-view .match-overlay{z-index:6}
+@media(max-height:600px) and (pointer:fine){
+ .match-view:not(.is-touch) .touch-actions{transform:scale(.8);transform-origin:bottom right}
+ .match-view:not(.is-touch) .joystick{width:92px}
+}

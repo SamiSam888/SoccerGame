@@ -10,10 +10,12 @@ npm start
 Open http://localhost:8000. Alternatively publish the repository root with GitHub Pages. Progress saves automatically in browser local storage.
 
 ## Controls
+
+Both desktop and mobile have an on-pitch joystick, Pass/Tackle, Shoot, Switch and Sprint buttons. On PC, drag the joystick with the mouse or use WASD/arrow keys and click the action buttons. Defenders must approach the ball from the side or front; a player cannot steal it through the carrier’s back.
 - WASD or arrows: move
 - Shift: sprint
-- Space: pass on attack or tackle on defense; X also works
-- Double-tap Space: shoot; C also works
+- F / X: immediate pass on attack or tackle on defense; Space also works (with double-tap detection)
+- E / C: start or finish a timed shot; double-tap Space also works. Right-click on the pitch to shoot.
 - Z: through pass
 - Q: switch player
 - Esc or P: pause
