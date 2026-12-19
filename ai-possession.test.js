@@ -82,7 +82,7 @@ test('an active human-style press and passing strategy can still compete against
    m.setStick(m.dir(0),0);m.input.add('shift');m.input.delete('press');
    const op=m.nearest(1,p);
    if(m.tick-p.receivedAt>.3&&Math.hypot(p.x-op.x,p.y-op.y)<105){
-    const q=m.choosePass(p,true);if(q&&m.laneClearance(p,q,0)>32)m.pass(p,true,false,q);
+    const q=m.choosePass(p,true)||m.ownPlayers(0).filter(q=>q!==p&&q.slot!=='GK'&&m.laneClearance(p,q,0)>32).sort((a,b)=>Math.hypot(a.x-p.x,a.y-p.y)-Math.hypot(b.x-p.x,b.y-p.y))[0];if(q&&m.laneClearance(p,q,0)>32)m.tapPlayer(m.players.indexOf(q));
    }
    if(m.ball.owner===p&&Math.abs(m.goalX(0)-p.x)<370&&Math.abs(p.y-PITCH.cy)<240){
     m.shoot(p,true);if(m.meter){m.meter.progress=m.meter.center;m.finishShot()}

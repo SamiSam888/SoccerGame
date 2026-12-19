@@ -212,17 +212,21 @@ export function drawAttackHints(ctx,m,pitch,active){
  if(b.target&&b.target.side===m.user&&!b.owner){
   const q=b.target;ctx.strokeStyle='#bdf6d2';ctx.lineWidth=2.5;ctx.setLineDash([5,4]);ctx.beginPath();ctx.ellipse(q.x,q.y+7,20,13,0,0,Math.PI*2);ctx.stroke();ctx.setLineDash([]);
  }
- if(!b.owner||b.owner.side!==m.user||m.piece||m.meter||m.paused||m.intro)return;
+ if(!b.owner||b.owner.side!==m.user||m.piece?.type==='Penalty'||m.meter||m.paused||m.intro)return;
  const p=b.owner,gx=m.goalX(m.user);
  ctx.strokeStyle='#eaffc7';ctx.lineWidth=3.6;ctx.strokeRect(gx-4,pitch.cy-pitch.goal+4,8,pitch.goal*2-8);
  let info=hintCache.get(m);
- const now=Number.isFinite(m.tick)?m.tick:0,dir=m.movement(),direction= Math.round(dir.x*3)+':'+Math.round(dir.y*3);
+ const now=Number.isFinite(m.tick)?m.tick:0,dir=m.kickDirection(p,m.passAim),direction=Math.round(dir.x*12)+':'+Math.round(dir.y*12);
+ // A quiet arc shows the real selection sector, including when stopped.
+ const a=Math.atan2(dir.y,dir.x),half=m.passConeHalfAngle,r=56;
+ ctx.save();ctx.beginPath();ctx.moveTo(p.x,p.y+6);ctx.arc(p.x,p.y+6,r,a-half,a+half);ctx.closePath();ctx.fillStyle='#d8f5b318';ctx.fill();
+ ctx.beginPath();ctx.arc(p.x,p.y+6,r,a-half,a+half);ctx.strokeStyle='#e1ffb58c';ctx.lineWidth=2;ctx.stroke();ctx.restore();
  if(!info||info.owner!==p||now-info.at>.19||info.direction!==direction){
-  info={owner:p,at:now,direction,pass:m.choosePass(p,true),lead:m.leadOption(p)};hintCache.set(m,info);
+  info={owner:p,at:now,direction,pass:m.piece?.target&&m.inPassCone(p,m.piece.target,dir)?m.piece.target:m.choosePass(p,true,false,dir),lead:m.piece?null:m.leadOption(p)};hintCache.set(m,info);
  }
  const q=info.pass;
- if(q&&distance(p,q)<540&&m.laneClearance(p,q,p.side)>24){
-  ctx.strokeStyle='#d4f8d58c';ctx.lineWidth=2.1;ctx.beginPath();ctx.ellipse(q.x,q.y+7,17,10,0,0,Math.PI*2);ctx.stroke();
+ if(q&&distance(p,q)<780){
+  ctx.strokeStyle=m.laneClearance(p,q,p.side)>24?'#d4f8d5bc':'#ffc476ad';ctx.lineWidth=2.1;ctx.beginPath();ctx.ellipse(q.x,q.y+7,17,10,0,0,Math.PI*2);ctx.stroke();
  }
  const run=info.lead,ui=clamp(1/(m.screenScale||1),1,2.25);
  const goalEdge=m.dir(m.user)>0?c.x+c.w:c.x,edgeY=clamp(pitch.cy-c.y,45,c.h-70)+c.y;

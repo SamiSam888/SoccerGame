@@ -10,7 +10,7 @@ const make=(formation='4-3-3',side=0,half=1)=>{
 test('all formations provide forward passing options and retain center backs in either half',()=>{
  for(const formation of Object.keys(FORMATIONS))for(const side of [0,1])for(const half of [1,2]){
   const m=make(formation,side,half),p=m.current(),d=m.dir(side);
-  p.x=m.goalX(1-side)+d*1750;p.y=PITCH.cy;m.syncBall(p);m.plan(side);
+  p.x=m.goalX(1-side)+d*1750;p.y=PITCH.cy;p.dribbleX=p.face=d;p.dribbleY=0;m.syncBall(p);m.plan(side);
   const mates=m.ownPlayers(side).filter(q=>q!==p&&q.slot!=='GK');
   const forward=mates.filter(q=>(q.tx-p.x)*d>30&&Math.hypot(q.tx-p.x,q.ty-p.y)<500);
   assert(forward.length>=3,formation+' has at least three targets in front of the ball');
