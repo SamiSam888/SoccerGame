@@ -113,7 +113,7 @@ export function transferFee(ovr){
  return prices.at(-1)[1];
 }
 export function reprice(s){
- for(const list of [s.market||[],s.youth||[],...s.teams.map(c=>c.squad)])
+ for(const list of [s.market||[],s.youth||[],(s.freeAgents||[]).map(r=>r.player),...s.teams.map(c=>c.squad)])
   for(const p of list)p.fee=transferFee(p.ovr);
 }
 export function makePlayer(id,pos,base,random){
@@ -188,10 +188,128 @@ export function schedule(ids){
 export function newCareer(user){
  const teams=clubs();if(!teams.some(c=>c.id===user))throw Error('Unknown club');
  let s={version:1,tacticalVersion:1,user,season:2026,week:0,teams,calendar:[],auctionVersion:1,auctions:[],auctionHistory:[],news:['A new era begins. Three divisions, one football pyramid.'],history:[]};
- club(s).tactic='Balanced';beginSeason(s);academyPlayers(s);return s;
+ club(s).tactic='Balanced';upgradeContracts(s);beginSeason(s);academyPlayers(s);return s;
 }
 function beginSeason(s){
  s.week=0;s.calendar=TIERS.map((_,i)=>schedule(s.teams.filter(c=>c.tier===i).map(c=>c.id)));s.auctions=makeAuctions(s);
+}
+// Contract end years are inclusive: an end year of 2026 means a player
+// leaves when the 2026 season rolls over, not at its first fixture.
+const CONTRACT_VERSION=1,MAX_FREE_AGENTS=750;
+const hashId=id=>[...String(id)].reduce((h,ch)=>Math.imul(h^ch.charCodeAt(0),16777619)>>>0,2166136261);
+const initialContract=(p,season)=>season+(hashId(p.id)%4);
+const nextNumber=c=>Array.from({length:99},(_,i)=>i+1).find(n=>!c.squad.some(p=>p.number===n))||99;
+const validEnd=(p,season)=>Number.isSafeInteger(p.contractEnd)&&p.contractEnd>=season&&p.contractEnd<=season+5;
+export function upgradeContracts(s){
+ if(!s||!Array.isArray(s.teams))return false;
+ let changed=s.contractVersion!==CONTRACT_VERSION||!Array.isArray(s.freeAgents);
+ if(!Array.isArray(s.freeAgents))s.freeAgents=[];
+ s.contractVersion=CONTRACT_VERSION;
+ for(const c of s.teams)for(const p of c.squad)if(!validEnd(p,s.season)){
+  p.contractEnd=initialContract(p,s.season);changed=true;
+ }
+ return changed;
+}
+export const expiringPlayers=(s,c=club(s))=>c.squad.filter(p=>p.contractEnd<=s.season).sort((a,b)=>b.ovr-a.ovr);
+export function contractOffer(p,season,years,free=false){
+ if(![1,2,3,4].includes(years)||!p)return null;
+ if(!free&&p.contractEnd>season+1)return null; // renewal window: final two seasons
+ const end=free?season+years-1:Math.max(season,p.contractEnd)+years;
+ if(!free&&end<=p.contractEnd)return null;
+ const wage=Math.max(4,Math.round((p.ovr-35)*.44*(1+years*.045)));
+ const signingFee=Math.max(20,Math.round(transferFee(p.ovr)*(free?.065+years*.009:.020+years*.009)/5)*5);
+ return {end,years,wage,signingFee};
+}
+function applyContract(p,offer){
+ p.contractEnd=offer.end;p.wage=offer.wage;
+}
+export function renewContract(s,id,years){
+ upgradeContracts(s);
+ const c=club(s),p=c.squad.find(p=>p.id===id),offer=contractOffer(p,s.season,years);
+ if(!offer)return {ok:false,reason:'Choose a valid extension for a contract in its final two seasons.'};
+ if(c.budget-auctionReserved(s)<offer.signingFee)return {ok:false,reason:'Not enough uncommitted transfer funds for the signing bonus.'};
+ c.budget-=offer.signingFee;applyContract(p,offer);
+ s.news.unshift(p.name+' renewed through '+offer.end+' · $'+offer.signingFee+'k signing bonus');
+ return {ok:true,offer};
+}
+function addFreeAgent(s,c,p,season,reason){
+ if(s.freeAgents.some(r=>r.player.id===p.id))return;
+ s.freeAgents.unshift({player:{...p,contractEnd:season},formerClub:c.id,releasedSeason:season,reason});
+}
+function removeFromSquad(c,p){
+ c.squad=c.squad.filter(q=>q.id!==p.id);c.lineup=c.lineup.map(id=>id===p.id?null:id);
+}
+function signPlayer(s,c,entry,offer){
+ c.budget-=offer.signingFee;
+ const p={...entry.player,number:nextNumber(c)};applyContract(p,offer);
+ c.squad.push(p);s.freeAgents=s.freeAgents.filter(r=>r.player.id!==p.id);
+ return p;
+}
+export function signFreeAgent(s,id,years){
+ upgradeContracts(s);
+ const c=club(s),entry=s.freeAgents.find(r=>r.player.id===id);
+ const offer=entry&&contractOffer(entry.player,s.season,years,true);
+ if(!offer)return {ok:false,reason:'This free agent or offer is no longer available.'};
+ if(c.squad.length+pendingSignings(s)>=32)return {ok:false,reason:'No senior squad space available.'};
+ if(c.budget-auctionReserved(s)<offer.signingFee)return {ok:false,reason:'Not enough uncommitted transfer funds for the signing bonus.'};
+ if(s.teams.some(t=>t.squad.some(p=>p.id===id)))return {ok:false,reason:'This player already belongs to a club.'};
+ const p=signPlayer(s,c,entry,offer);s.news.unshift(p.name+' signed on a free transfer through '+offer.end+' · $'+offer.signingFee+'k signing bonus');
+ return {ok:true,offer};
+}
+function limitFreeAgents(s){
+ // Preserve recent releases and useful players; expired older listings
+ // retire/leave the modeled league, keeping save size bounded.
+ s.freeAgents=s.freeAgents.filter(r=>r.releasedSeason>=s.season-2&&r.player.age<=40).slice(0,MAX_FREE_AGENTS);
+}
+function keepPlayable(s,c){
+ const r=rng(hashId(c.id)+s.season*521);
+ const recruit=pos=>{
+  const p=makePlayer('emergency-'+s.season+'-'+c.id+'-'+c.squad.length,pos,c.base-23,r);
+  p.age=19+Math.floor(r()*5);p.number=nextNumber(c);p.contractEnd=s.season;
+  c.squad.push(p);
+  if(c.id===s.user)s.news.unshift('Emergency academy call-up · '+p.name+' ('+pos+') on a one-season deal');
+ };
+ // Let all unrenewed players leave, even if the club was mismanaged.
+ // A low-rated academy call-up prevents an unplayable career.
+ if(!c.squad.some(p=>p.pos==='GK'))recruit('GK');
+ const outfields=['CB','LB','RB','CM','DM','LW','RW','ST'];
+ while(c.squad.filter(p=>p.pos!=='GK').length<10){
+  const pos=outfields.slice().sort((a,b)=>c.squad.filter(p=>p.pos===a).length-c.squad.filter(p=>p.pos===b).length)[0];
+  recruit(pos);
+ }
+}
+function settleContracts(s){
+ const departing=[];
+ for(const c of s.teams){
+  c.lastContractSpend=0;
+  const expires=expiringPlayers(s,c),starters=new Set(lineup(c).map(p=>p.id));
+  const r=rng(hashId(c.id)+s.season*1379);
+  for(const p of expires){
+   const essential=c.squad.length<=18||(p.pos==='GK'&&c.squad.filter(q=>q.pos==='GK').length<=2);
+   const retain=essential||r()<(starters.has(p.id)?.73:.42);
+   const offer=contractOffer(p,s.season,p.age>=32?1:2+Math.floor(r()*2));
+   if(c.id!==s.user&&retain&&offer&&c.budget>=offer.signingFee){
+    c.budget-=offer.signingFee;c.lastContractSpend+=offer.signingFee;applyContract(p,offer);
+   }else{
+    removeFromSquad(c,p);addFreeAgent(s,c,p,s.season,'Contract expired');
+    if(c.id===s.user)departing.push(p.name);
+   }
+  }
+ }
+ if(departing.length)s.news.unshift('Contracts expired · '+departing.join(', ')+' joined free agency');
+ limitFreeAgents(s);
+}
+function freeAgentWindow(s){
+ if(!s.freeAgents.length||s.week<2||s.week%4!==0)return;
+ const r=rng(s.season*39869+s.week*823);
+ const ai=s.teams.filter(c=>c.id!==s.user&&c.squad.length<22&&r()<.28);
+ for(const c of ai){
+  const best=s.freeAgents.filter(e=>e.player.ovr>=c.base-10&&e.player.ovr<=c.base+11)
+   .map(entry=>{const p=entry.player,depth=c.squad.filter(q=>role(q.pos)===role(p.pos)).length;
+    return {entry,score:p.ovr+Math.max(0,(p.pos==='GK'?2:5)-depth)*5-p.age*.12,offer:contractOffer(p,s.season,2,true)};})
+   .filter(o=>o.offer.signingFee<=c.budget*.13).sort((a,b)=>b.score-a.score)[0];
+  if(best)signPlayer(s,c,best.entry,best.offer);
+ }
 }
 export function club(s,id=s.user){return s.teams.find(t=>t.id===id)}
 export function table(s,tier){return s.teams.filter(c=>c.tier===tier).sort((a,b)=>b.pts-a.pts||(b.gf-b.ga)-(a.gf-a.ga)||b.gf-a.gf||a.name.localeCompare(b.name))}
@@ -213,7 +331,7 @@ export function matchIncome(c,home,gf,ga){
 }
 export function advance(s,result=null,random=Math.random){
  if(s.week>=maxWeeks(s))return false;
- upgradeAuctions(s);
+ upgradeAuctions(s);upgradeContracts(s);
  const own=nextFixture(s);
  for(const f of fixtures(s)){
   if(!record(s,f,f===own&&result?result:simulate(s,f,random)))continue;
@@ -225,14 +343,14 @@ export function advance(s,result=null,random=Math.random){
  }
  closeAuctions(s);
  academyPlayers(s);
- s.week++;
+ s.week++;freeAgentWindow(s);
  if(s.week%8===0)for(const p of s.youth)develop(p,1);
  s.auctions=s.week<maxWeeks(s)?makeAuctions(s):[];
  return true;
 }
 export function rollover(s){
  if(s.week<maxWeeks(s))return false;
- upgradeAuctions(s);
+ upgradeAuctions(s);upgradeContracts(s);
  let ranks=TIERS.map((_,i)=>table(s,i)),u=club(s),rank=ranks[u.tier].indexOf(u)+1,old=u.tier;
  const grants=new Map(s.teams.map(c=>[c.id,funding(s,c)])),grant=grants.get(u.id);academyPlayers(s);
  s.history.unshift({year:s.season,tier:old,rank,pts:u.pts,club:u.name,champion:ranks[0][0].name});
@@ -240,12 +358,14 @@ export function rollover(s){
  let change=u.tier<old?'PROMOTED':u.tier>old?'RELEGATED':'Season complete';
  s.news.unshift(change+' · '+u.name+' starts '+(s.season+1)+' in '+TIERS[u.tier]);
  for(const c of s.teams){c.budget+=grants.get(c.id).total;c.squad.forEach(p=>{p.age++;if(p.potential&&p.age<=24){develop(p,2);return}p.ovr=clamp(p.ovr+(p.age<25?1:p.age>32?-1:0),43,95)});Object.assign(c,{played:0,w:0,d:0,l:0,gf:0,ga:0,pts:0});}
+ settleContracts(s);
  s.lastGrant=grant;
  s.news.unshift('Transfer funds +$'+grant.total+'k · '+change);
  const leaving=s.youth.filter(p=>++p.age>18);
  if(leaving.length)s.news.unshift('Aged out of the academy · '+leaving.map(p=>p.name).join(', '));
  s.youth=s.youth.filter(p=>p.age<=18);
- reprice(s);s.season++;beginSeason(s);intake(s,Math.min(4,12-s.youth.length));return true;
+ for(const entry of s.freeAgents)if(entry.releasedSeason<s.season)entry.player.age++;
+ reprice(s);s.season++;limitFreeAgents(s);for(const c of s.teams)keepPlayable(s,c);beginSeason(s);intake(s,Math.min(4,12-s.youth.length));return true;
 }
 // Transfer auctions: one to three independent lots per division every week.
 const auctionPositions=['GK','CB','LB','RB','DM','CM','AM','LM','RM','LW','RW','ST'];
@@ -326,16 +446,17 @@ export function placeBid(s,id,maximum){
  return {ok:true,leading:result.leader===c.id,price:result.price};
 }
 export function closeAuctions(s){
+ upgradeContracts(s);
  for(const lot of s.auctions||[]){
   const status=auctionStatus(lot),winner=status.leader&&club(s,status.leader);
   let sold=false;
   if(winner&&winner.tier===lot.tier&&winner.budget>=status.price){
    const release=winner.id!==s.user?aiRelease(winner,lot.player):null;
-   if(release){winner.squad=winner.squad.filter(p=>p.id!==release);winner.lineup=winner.lineup.map(id=>id===release?null:id)}
+   if(release){const p=winner.squad.find(p=>p.id===release);if(p){removeFromSquad(winner,p);addFreeAgent(s,winner,p,s.season,'Released by club');limitFreeAgents(s)}}
    if(winner.squad.length<32&&!winner.squad.some(p=>p.id===lot.id)){
     winner.budget-=status.price;
     const number=Array.from({length:99},(_,i)=>i+1).find(n=>!winner.squad.some(p=>p.number===n))||99;
-    winner.squad.push({...lot.player,number});
+    winner.squad.push({...lot.player,number,contractEnd:s.season+2});
     sold=true;
     if(winner.id===s.user)s.news.unshift(lot.player.name+' joins '+winner.short+' · Auction won for $'+status.price+'k');
    }
@@ -402,7 +523,7 @@ export function promote(s,id){
  const c=club(s),list=academyPlayers(s),i=list.findIndex(p=>p.id===id);
  if(i<0||c.squad.length+pendingSignings(s)>=32)return false;
  const [p]=list.splice(i,1);
- p.number=Math.max(...c.squad.map(q=>q.number))+1;
+ p.number=nextNumber(c);p.contractEnd=s.season+2;
  c.squad.push(p);
  s.news.unshift(p.name+' joins the first team from the academy · '+p.ovr+' OVR');
  return true;

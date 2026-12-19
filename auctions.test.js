@@ -102,7 +102,7 @@ test('two full seasons grow AI squads and budgets without duplicate players, inv
    for(const c of s.teams){assert(c.budget>=0);assert(c.squad.length<=32);assert.equal(new Set(lineup(c).map(p=>p.id)).size,11)}
   }
   const before=s.teams.map(c=>({id:c.id,cash:c.budget,grant:funding(s,c).total}));
-  assert(rollover(s));for(const prev of before)assert.equal(club(s,prev.id).budget,prev.cash+prev.grant);
+  assert(rollover(s));for(const prev of before)assert.equal(club(s,prev.id).budget,prev.cash+prev.grant-club(s,prev.id).lastContractSpend);
   assert(s.auctions.every(l=>l.bids.every(b=>club(s,b.clubId).tier===l.tier)));
  }
  assert(winners.size>=35);

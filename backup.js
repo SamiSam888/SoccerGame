@@ -1,4 +1,4 @@
-import {FORMATIONS,TACTICS,clubs,canPlay} from './league.js?v=11';
+import {FORMATIONS,TACTICS,clubs,canPlay} from './league.js?v=12';
 import {validDifficulty} from './difficulty.js?v=2';
 export const MAX_BACKUP_BYTES=4_500_000;
 const integer=(n,min=0,max=Number.MAX_SAFE_INTEGER)=>Number.isSafeInteger(n)&&n>=min&&n<=max;
@@ -9,7 +9,7 @@ const positions=new Set(['GK','LB','CB','RB','LM','RM','CM','DM','AM','LW','RW',
 const arr=(a,max)=>Array.isArray(a)&&a.length<=max;
 const player=p=>p&&id(p.id)&&str(p.name)&&positions.has(p.pos)&&integer(p.age,15,120)&&integer(p.number,1,9999)&&
  ['ovr','pace','pass','shot','def','stamina'].every(k=>integer(p[k],1,100))&&
- ['fee','wage','potential','xp','appearances','entry'].every(k=>p[k]===undefined||integer(p[k]));
+ ['fee','wage','potential','xp','appearances','entry'].every(k=>p[k]===undefined||integer(p[k]))&&(p.contractEnd===undefined||integer(p.contractEnd,2026,10005));
 const team=(c,max)=>c&&id(c.id)&&str(c.name)&&str(c.short,12)&&color(c.color)&&Object.hasOwn(FORMATIONS,c.formation)&&
  Object.hasOwn(TACTICS,c.tactic)&&arr(c.squad,max)&&c.squad.every(player)&&new Set(c.squad.map(p=>p.id)).size===c.squad.length&&
  c.squad.some(p=>p.pos==='GK')&&c.squad.filter(p=>p.pos!=='GK').length>=10&&
@@ -22,6 +22,12 @@ function career(s){
  if(!Array.isArray(s.calendar)||s.calendar.length!==3||s.calendar.some(t=>!arr(t,1000)||t.some(round=>!arr(round,67)||round.some(f=>!f||!known.has(f.home)||!known.has(f.away)||f.home===f.away||f.result!==null&&(!Array.isArray(f.result)||f.result.length!==2||!f.result.every(n=>integer(n,0,999))))))||s.week>Math.max(...s.calendar.map(t=>t.length)))return false;
  if(!arr(s.news,30000)||!s.news.every(v=>typeof v==='string'&&v.length<=1000)||!arr(s.history,500)||!s.history.every(h=>h&&integer(h.year)&&integer(h.tier,0,2)&&integer(h.rank,1,67)&&integer(h.pts)&&str(h.club)&&str(h.champion)))return false;
  if(s.youth!==undefined&&(!arr(s.youth,12)||!s.youth.every(player)))return false;
+ if(s.contractVersion!==undefined){
+  if(s.contractVersion!==1||!arr(s.freeAgents,750)||!s.freeAgents.every(e=>e&&player(e.player)&&known.has(e.formerClub)&&integer(e.releasedSeason,2026,s.season)&&['Contract expired','Released by club'].includes(e.reason)))return false;
+  if(!s.teams.every(c=>c.squad.every(p=>integer(p.contractEnd,s.season,s.season+5))&&(c.lastContractSpend===undefined||integer(c.lastContractSpend))))return false;
+  const ids=[...s.teams.flatMap(c=>c.squad.map(p=>p.id)),...s.freeAgents.map(e=>e.player.id)];
+  if(new Set(ids).size!==ids.length)return false;
+ }
  if(s.lastGrant!==undefined&&(!s.lastGrant||!['base','growth','bonus','total'].every(k=>integer(s.lastGrant[k]))))return false;
  if(s.auctionVersion===1){
   if(!arr(s.auctions,9)||!s.auctions.every(l=>l&&id(l.id)&&player(l.player)&&l.id===l.player.id&&integer(l.tier,0,2)&&integer(l.start,1)&&integer(l.step,1)&&arr(l.bids,67)&&l.bids.every(b=>b&&known.has(b.clubId)&&integer(b.max,l.start)))||
