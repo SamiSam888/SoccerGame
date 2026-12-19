@@ -441,7 +441,7 @@ export class SoccerMatch{
   if(!human){
    const keeper=this.ownPlayers(1-p.side)[0];
    const far=Math.abs(keeper.y-CY)<8?(this.random()<.5?-1:1):keeper.y>CY?-1:1;
-   const corner=CY+far*(GOAL-16-this.random()*12);
+   const corner=CY+far*(GOAL-29-this.random()*12);
    aimY=corner+(corner-p.y)*35/Math.max(70,d);
   }
   const defender=this.nearest(1-p.side,p),pressure=clamp(1-dist(p,defender)/105,0,1);
@@ -862,9 +862,13 @@ export class SoccerMatch{
   if(gap>reach)return false;
   // Contact no longer guarantees a save by the opposing keeper.
   // Only one attempt per shot: no reroll on every overlapping frame.
-  if(weaker){
+  const cpuAttack=!this.isHuman(b.last)&&this.difficulty!=='Easy'&&!b.header&&b.kicker;
+  if(weaker||cpuAttack){
    const speed=Math.hypot(b.vx,b.vy);
-   const chance=clamp(.91-.48*Math.pow(gap/reach,1.3)+(k.ovr-75)*.007-Math.max(0,speed-650)*.00038+(b.header?.10:0)+saveDelta*.75,.28,.97);
+   // The human keeper is still more forgiving, but well-placed AI shots
+   // can beat their dive on Medium or Hard instead of every contact saving.
+   const chance=weaker?clamp(.91-.48*Math.pow(gap/reach,1.3)+(k.ovr-75)*.007-Math.max(0,speed-650)*.00038+(b.header?.10:0)+saveDelta*.75,.28,.97):
+    clamp(.94-.36*Math.pow(gap/reach,1.3)+(k.ovr-75)*.008-(skill(b.kicker,'shot')-75)*.004-Math.max(0,speed-620)*.00026+saveDelta*.35,.44,.98);
    if(this.random()>=chance){b.keeperMissed=true;return false}
   }
   this.stats[k.side].saves++;

@@ -60,3 +60,15 @@ test('defensive press button selects the closest player and does not override ma
  m.input.add('press');let x=nearest.x;m.moveControlled(nearest,.05);assert(nearest.x<x);
  m.setStick(0,1);const y=nearest.y;m.moveControlled(nearest,.05);assert(nearest.y>y);
 });
+
+test('a real high-quality CPU shot can beat the user keeper on Medium, but Easy retains contact protection',()=>{
+ for(const difficulty of ['Easy','Medium','Hard']){
+  const m=make(difficulty,()=>.999);m.kickoff(1);const p=m.ball.owner,k=m.ownPlayers(0)[0];
+  p.x=PITCH.left+250;p.y=PITCH.cy;p.ovr=p.shot=90;m.syncBall(p);
+  k.x=k.prevX=PITCH.left+20;k.y=k.prevY=PITCH.cy;k.ovr=65;k.dive=0;
+  m.kick(p,PITCH.left-35,PITCH.cy,820,'shot');
+  Object.assign(m.ball,{x:k.x-3,y:k.y+8,vx:-820,vy:0});
+  const saved=m.keeperContact(k.x+8,k.y+8);
+  assert.equal(saved,difficulty==='Easy');assert.equal(m.stats[0].saves,difficulty==='Easy'?1:0);
+ }
+});
