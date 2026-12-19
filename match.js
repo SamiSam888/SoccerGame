@@ -1,7 +1,7 @@
 import {difficultyProfile,validDifficulty} from './difficulty.js?v=2';
-import {lineup,role,FORMATIONS,TACTICS,tacticProfile,canPlay,assignPositions} from './league.js?v=11';
-import {HighlightBuffer,GOAL_REPLAY_SECONDS} from './presentation.js?v=2';
-import {drawStadium,drawAthlete,drawMatchBall,drawAttackHints} from './match-art.js?v=2';
+import {lineup,role,FORMATIONS,TACTICS,tacticProfile,canPlay,assignPositions} from './league.js?v=12';
+import {HighlightBuffer,GOAL_REPLAY_SECONDS} from './presentation.js?v=3';
+import {drawStadium,drawAthlete,drawMatchBall,drawAttackHints} from './match-art.js?v=3';
 const W=2540,H=1360,L=70,R=2470,T=58,B=1302,CX=1270,CY=680,GOAL=112;
 export const PITCH=Object.freeze({width:W,height:H,left:L,right:R,top:T,bottom:B,cx:CX,cy:CY,goal:GOAL});
 export const DOUBLE_TAP_MS=245;
@@ -517,10 +517,13 @@ export class SoccerMatch{
  }
  move(p,x,y,dt,sprint=false,throttle=1){
   let d=Math.hypot(x,y),v=vec(x,y),speed=1.10*clamp(86+ratingDelta(p,"pace")*1.65,49,132)*1.12*(p.slot==='GK'?.78:1)*(this.ball.owner===p?.93:1)*(sprint?1.30:1)*(.66+p.energy*.0034)*throttle*(this.isHuman(p.side)?1:(this.ball.owner?.side===p.side||!this.ball.owner&&this.ball.target?.side===p.side)?this.assists.attackSpeed:this.assists.cpuSpeed);
-  if(d<3){p.vx=p.vy=0;p.energy=clamp(p.energy+3*dt,22,100);return}
+  if(d<3){p.vx=p.vy=0;p.energy=clamp(p.energy+.24*dt,22,100);return}
   p.phase=(p.phase||0)+speed*dt*.155;
   p.vx=v.x*speed;p.vy=v.y*speed;p.x=clamp(p.x+p.vx*dt,L+6,R-6);p.y=clamp(p.y+p.vy*dt,T+6,B-6);p.dribbleX=v.x;p.dribbleY=v.y;if(Math.abs(v.x)>.1)p.face=v.x>0?1:-1;
-  p.energy=clamp(p.energy+(sprint?-4.5*clamp(1-ratingDelta(p,"stamina")*.025,.46,1.75):2.5*(1+ratingDelta(p,"stamina")*.011))*dt,22,100);
+  // Energy is scaled to a five-minute real-time match. Continuous
+  // sprinting is costly across a half, not by minute ten.
+  const endurance=clamp(1-ratingDelta(p,"stamina")*.021,.48,1.58);
+  p.energy=clamp(p.energy+(sprint?-.32*endurance:.105*(1+ratingDelta(p,"stamina")*.014))*dt,22,100);
  }
  changeShape(name){
   if(!this.paused||this.ended||this.multiplayer||!Object.hasOwn(formations,name))return false;
@@ -1009,7 +1012,7 @@ export class SoccerMatch{
   }
   this.replayBuffer.record(this);
   this.elapsed+=clockDt;
-  if(this.elapsed>=this.seconds/2&&this.half===1){this.half=2;this.paused=true;this.kickoff(1);this.eventMsg('Half time');return}
+  if(this.elapsed>=this.seconds/2&&this.half===1){this.half=2;this.paused=true;for(const p of this.players)p.energy=clamp(p.energy+15+ratingDelta(p,"stamina")*.13,22,100);this.kickoff(1);this.eventMsg('Half time');return}
   if(this.elapsed>=this.seconds){this.elapsed=this.seconds;this.meter=null;this.ended=true;this.eventMsg('Full time');this.onEnd([...this.score],this.stats);return}
   this.updateActive();
   if(this.multiplayer)this.withControl(1-this.user,()=>this.updateActive());

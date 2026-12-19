@@ -646,3 +646,36 @@ button.team-slot:not(:disabled):active{transform:translate(-50%,-50%);filter:bri
 @media(max-width:370px),(max-height:350px) and (orientation:landscape){
  .match-view .touch-actions [data-key="through"],.match-view .touch-actions [data-key="loft"]{width:51px;height:44px;font-size:10px}
 }
+
+/* Career contracts & a populated, filterable cross-division free agency. */
+.contract-alert{display:flex;gap:12px;justify-content:space-between;align-items:center;margin:14px 0;border-color:#8c7246;background:linear-gradient(110deg,#3a3028,#243239);padding:15px 18px}
+.contract-alert strong{color:#ffe1a5;display:block}.contract-alert small{display:block;margin-top:3px}
+.contract-chip{width:max-content;max-width:100%;display:inline-flex;align-items:center;line-height:1.25;font-size:10px;font-weight:750;color:#c8e6ca;background:#2b453e;border:1px solid #527260;border-radius:4px;padding:3px 6px;margin-top:3px}
+.contract-chip.expiring{color:#ffdb95;background:#4c392b;border-color:#9b7042}.contract-chip.soon{color:#ede1ac;background:#474131;border-color:#827651}
+.contract-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:0 0 16px}
+.contract-summary small{display:block;min-height:25px}.contract-summary strong{font:800 clamp(22px,4vw,35px)/1.1 var(--head);display:block;margin-top:5px}
+.contract-warning{color:#ffc67e}.contract-row{display:grid;grid-template-columns:45px minmax(0,1fr) 68px 126px;gap:12px;align-items:center;padding:12px 0;border-bottom:1px solid var(--line)}
+.contract-row:last-child{border:0}.contract-row .portrait{width:43px;height:48px;font-size:21px}.contract-player,.contract-dialog-player>div:last-child{display:flex;flex-direction:column;gap:2px;min-width:0}.contract-player strong{word-break:break-word}.contract-end strong,.contract-end small{display:block}
+.contract-dialog-player{display:flex;align-items:center;gap:12px;padding:8px 0 12px}.contract-dialog-player .portrait{flex:none}
+.contract-offers{display:grid;gap:8px}.contract-offer{display:grid;grid-template-columns:1.1fr .85fr auto;gap:8px;align-items:center;text-align:left;border:1px solid #516e65;border-radius:9px;padding:13px 10px;background:#253a36;color:var(--text);width:100%}
+.contract-offer:hover:not(:disabled){border-color:#c6e991;background:#324b3c}.contract-offer small{display:block;margin-top:3px}.contract-offer strong,.contract-offer b{display:block;font-size:13px}.contract-offer b{color:#d5eea7}.contract-offer-cta{color:#d4ed94;font-weight:800;font-size:12px}.contract-offer:disabled{opacity:.48}
+.contract-departures{max-height:240px;overflow:auto}.contract-departures .line{gap:5px}
+.free-agency-intro{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:0 0 12px;background:linear-gradient(115deg,#263f3c,#1c2e3c);border-color:#4d7764}.free-agency-intro h2{margin-bottom:4px}.free-agency-intro small{display:block;max-width:520px;line-height:1.4}
+.agent-filters{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr) minmax(0,1fr);gap:8px;margin-bottom:12px}.agent-filters>*{width:100%}.agent-count{display:flex;justify-content:space-between;align-items:center;margin:10px 0}
+.agent-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,255px),1fr));gap:12px}
+.free-agent{display:flex;flex-direction:column;gap:10px;border:1px solid #3f5962;background:linear-gradient(140deg,#213440,#1c2935);padding:16px}
+.agent-former{display:flex;align-items:center;gap:8px;padding-bottom:9px;border-bottom:1px solid #405762}.agent-former div{min-width:0;flex:1}.agent-former small,.agent-former strong{display:block;line-height:1.2}.agent-former strong{font-size:11px;overflow-wrap:anywhere}.agent-former .crest{height:29px;width:26px}.agent-tag{color:#c4f2ab;border-color:#70937a;font-size:9px}
+.free-agent .player-top{margin:0;gap:8px}.free-agent .player-top>div:nth-child(2){flex:1;min-width:0}.free-agent .player-top h3{font-size:21px;overflow-wrap:anywhere}.free-agent .portrait{height:39px;width:39px;font-size:17px;flex:none}.free-agent .attributes{margin:0;grid-template-columns:repeat(5,1fr)}.free-agent .attributes span{font-size:9px}.agent-bottom{display:flex;align-items:center;justify-content:space-between;gap:6px;border-top:1px solid #3d525e;padding-top:11px}.agent-bottom small,.agent-bottom b{display:block}.agent-bottom b{font-size:19px;color:#d6f09b}.agent-more{display:flex;justify-content:center;padding:18px}
+@media(max-width:700px){
+ .contract-summary{gap:6px}.contract-summary .card{padding:10px}.contract-summary small{font-size:10px;line-height:1.2}
+ .contract-row{grid-template-columns:34px minmax(0,1fr) 48px 86px;gap:7px}.contract-row .portrait{width:34px;height:39px;font-size:15px}.contract-row .btn{font-size:10px;padding:7px 4px;min-height:36px;line-height:1.1}
+ .contract-end strong{font-size:13px}.contract-player strong{font-size:13px}.contract-alert{padding:12px;gap:8px}.contract-alert .btn{padding:8px;font-size:11px;flex:none}.contract-alert strong{font-size:13px}
+ .agent-filters{grid-template-columns:1fr 1fr}.agent-filters input{grid-column:1/-1}.agent-filters select{font-size:12px}
+ .agent-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.free-agent{padding:10px;gap:8px}.free-agent .portrait{display:none}.free-agent .player-top h3{font-size:19px}.free-agent .player-top .rating{font-size:12px;padding:5px}.free-agent .player-subtitle{font-size:10px}
+ .agent-former .crest{display:none}.agent-former .tag{font-size:8px;padding:3px}.free-agent .attributes{gap:3px}.free-agent .attributes strong{font-size:14px}.agent-bottom{align-items:stretch;flex-direction:column}.agent-bottom .btn{font-size:11px;padding:8px 6px}.agent-bottom b{font-size:16px}.agent-bottom small{font-size:10px}.free-agency-intro h2{font-size:24px}
+}
+@media(max-width:355px){.contract-row{grid-template-columns:minmax(0,1fr) 40px 76px}.contract-row .portrait{display:none}.contract-alert{align-items:flex-start;flex-direction:column}.contract-offer strong{font-size:12px}.free-agent .player-top h3{font-size:17px}}
+/* Match HUD: clearer glass buttons and stronger active feedback. */
+.match-view .touch-actions button{box-shadow:0 3px 8px #061b25a0,inset 0 1px 0 #f7ffe32b}
+.match-view .touch-actions button.held{box-shadow:0 0 0 3px #d2fa9c55,0 3px 12px #142b2388}
+.match-view .scorebar{border-color:#cce7ce35;box-shadow:0 4px 15px #06231c4a}
