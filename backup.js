@@ -1,5 +1,5 @@
 import {FORMATIONS,TACTICS,clubs,canPlay} from './league.js?v=11';
-import {validDifficulty} from './difficulty.js?v=1';
+import {validDifficulty} from './difficulty.js?v=2';
 export const MAX_BACKUP_BYTES=4_500_000;
 const integer=(n,min=0,max=Number.MAX_SAFE_INTEGER)=>Number.isSafeInteger(n)&&n>=min&&n<=max;
 const str=(s,max=160)=>typeof s==='string'&&s.length>0&&s.length<=max;

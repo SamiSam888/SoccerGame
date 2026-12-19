@@ -628,3 +628,21 @@ button.team-slot:not(:disabled):active{transform:translate(-50%,-50%);filter:bri
 .match-view .touch-actions [data-key="shoot"].held{background:#e5ffa4;box-shadow:0 0 0 3px #d5f77d55,0 3px 12px #142b2355}
 .match-view .touch-actions [data-key="pass"].held{background:#236b51}
 .intro-footer small{max-width:70%;line-height:1.35}
+
+
+/* Two thumb control: sprint is the far edge of the movement stick. The
+   four right-thumb actions adapt to possession, with no chorded controls. */
+.match-view .joystick-sprint{
+ position:absolute;bottom:5px;font:700 8px/1 var(--font);letter-spacing:.08em;color:#e6f4d7b0;pointer-events:none;
+}
+.match-view .joystick.sprinting{border-color:#e5ffa4;box-shadow:0 0 0 3px #d9ff8055,inset 0 0 0 6px #b6eb5255}
+.match-view .touch-actions [data-key="through"],.match-view .touch-actions [data-key="loft"]{
+ width:56px;height:45px;top:0;border-radius:15px;background:#132a36d0;color:#f2f7df;
+}
+.match-view .touch-actions [data-key="through"]{left:2px}
+.match-view .touch-actions [data-key="loft"]{right:2px}
+.match-view.is-defending .touch-actions [data-key="shoot"]{background:#203c46db;color:#f0f8e6;border-color:#d6eed49c}
+.match-view.is-defending .touch-actions [data-key="pass"]{background:#c8f36dd9;color:#182b23;border-color:#f1ffe3ca}
+@media(max-width:370px),(max-height:350px) and (orientation:landscape){
+ .match-view .touch-actions [data-key="through"],.match-view .touch-actions [data-key="loft"]{width:51px;height:44px;font-size:10px}
+}
