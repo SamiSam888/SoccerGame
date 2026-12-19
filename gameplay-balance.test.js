@@ -11,7 +11,7 @@ const park=m=>{for(const p of m.players){p.x=p.prevX=PITCH.cx;p.y=p.prevY=PITCH.
 test('individual pace, stamina, passing, shooting and defense meaningfully separate players at the same OVR',()=>{
  const m=make(),p=m.current(),q=m.ownPlayers(0)[5];
  park(m);p.x=900;p.y=PITCH.cy;q.x=1300;q.y=PITCH.cy;p.ovr=72;m.give(p);
- const run=rating=>{p.x=900;p.energy=100;p.pace=p.stamina=rating;m.move(p,100,0,30,true);return [p.vx,p.energy]};
+ const run=rating=>{p.x=900;p.energy=100;p.pace=p.stamina=rating;m.move(p,100,0,.05,true);const speed=p.vx;let dir=1;for(let i=1;i<600;i++){if(p.x>2000)dir=-1;if(p.x<500)dir=1;m.move(p,dir*100,0,.05,true)}return [speed,p.energy]};
  const low=run(50),high=run(94);assert(high[0]>low[0]*1.55);assert(high[1]>low[1]+3);
  const pass=rating=>{p.x=900;p.y=PITCH.cy;p.pass=rating;m.give(p);m.pass(p,true,false,q);return Math.hypot(m.ball.vx,m.ball.vy)};
  assert(pass(94)>pass(50)*1.3);
