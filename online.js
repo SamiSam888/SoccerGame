@@ -2,9 +2,9 @@ import {TACTICS} from './league.js?v=11';
 // Private, casual peer-to-peer rooms. Only the host advances the match simulation.
 const PREFIX='touchline-room-v1-';
 const ALPHABET='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-export const PROTOCOL=1;
-const keys=new Set(['arrowup','arrowdown','arrowleft','arrowright','w','a','s','d','shift']);
-const actions=new Set(['q','pass','shoot','x','z','c']);
+export const PROTOCOL=2;
+const keys=new Set(['arrowup','arrowdown','arrowleft','arrowright','w','a','s','d','shift','press']);
+const actions=new Set(['q','pass','shoot','x','z','c','smart-pass','through','loft','clear','shoot-switch','press-select']);
 let library;
 function peerLibrary(){
  if(globalThis.Peer)return Promise.resolve(globalThis.Peer);
@@ -107,7 +107,7 @@ export function applyInput(m,msg,now){
  if(!m||m.ended||!msg)return;
  m.withControl(1,()=>{
   if(msg.type==='input'&&Array.isArray(msg.keys)){m.clearInput();for(const k of msg.keys.slice(0,12))if(keys.has(k))m.input.add(k);if(Number.isFinite(msg.stick?.x)&&Number.isFinite(msg.stick?.y))m.setStick(msg.stick.x,msg.stick.y)}
-  if(msg.type==='action'&&actions.has(msg.key))m.action(msg.key);
+  if(msg.type==='action'&&actions.has(msg.key)){const a=msg.aim,mag=Math.hypot(a?.x,a?.y);m.action(msg.key,Number.isFinite(mag)&&mag>.15?{x:a.x/mag,y:a.y/mag}:null)}
   if(msg.type==='space')m.space(now);
   if(msg.type==='tap-player'&&Number.isInteger(msg.index)&&msg.index>=0&&msg.index<22)m.tapPlayer(msg.index);
   if(msg.type==='pointer'&&[msg.start?.x,msg.start?.y,msg.end?.x,msg.end?.y,msg.radius].every(Number.isFinite)){

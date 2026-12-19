@@ -1,27 +1,27 @@
-// Individual offline match assists. Hard preserves the original simulation.
+// Offline difficulty separates defensive pressure from attacking speed and decision-making.
 // These options never modify player ratings, career saves, or online matches.
 export const DIFFICULTIES=Object.freeze({
  Easy:Object.freeze({description:'More space to dribble, generous passes and shooting, slower opponents.',
-  cpuSpeed:.72,pressGap:92,pressSprint:false,coverRange:80,markWeight:0,markLimit:0,defendDrop:125,defendWidth:1.32,
+  cpuSpeed:.72,attackSpeed:.86,cpuPassSpeed:.98,cpuPassError:1.08,cpuReceiver:20,pressGap:92,pressSprint:false,coverRange:80,markWeight:0,markLimit:0,defendDrop:125,defendWidth:1.32,
   cpuTackleRadius:16,cpuTackleChance:.29,cpuTackleScale:.55,cpuTackleCooldown:1.25,userAutoTackle:.74,
   userReceiveShield:1.55,userTurnoverShield:2.40,cpuReceiveShield:.27,cpuTurnoverShield:.68,cpuSettle:1.15,
   interceptRadius:9,receiverRadius:33,userPickup:19,cpuPickup:9,shotBlockRadius:8,
   userPassSpeed:1.10,userPassError:.35,humanLanePenalty:280,shotTime:1.32,shotWidth:.125,shootShield:.77,
   userShotSpread:.65,userShotPower:1.10,cpuShotSpread:1.65,cpuMissBonus:.17,cpuShotPower:.88,keeperSaveDelta:.16,keeperReachDelta:3.5}),
- Medium:Object.freeze({description:'Balanced pressure, more room to pass, and fairer chances on goal.',
-  cpuSpeed:.87,pressGap:47,pressSprint:true,coverRange:120,markWeight:.48,markLimit:1,defendDrop:52,defendWidth:1.13,
-  cpuTackleRadius:20,cpuTackleChance:.42,cpuTackleScale:.8,cpuTackleCooldown:.85,userAutoTackle:.64,
-  userReceiveShield:.92,userTurnoverShield:1.70,cpuReceiveShield:.38,cpuTurnoverShield:.88,cpuSettle:.92,
-  interceptRadius:13,receiverRadius:28,userPickup:17,cpuPickup:9,shotBlockRadius:10,
+ Medium:Object.freeze({description:'Balanced defense with purposeful counterattacks and forward runs.',
+  cpuSpeed:.88,attackSpeed:1.02,cpuPassSpeed:1.09,cpuPassError:.78,cpuReceiver:24,pressGap:24,pressSprint:true,coverRange:120,markWeight:.48,markLimit:1,defendDrop:52,defendWidth:1.13,
+  cpuTackleRadius:20,cpuTackleChance:.46,cpuTackleScale:.8,cpuTackleCooldown:.85,userAutoTackle:.52,
+  userReceiveShield:.78,userTurnoverShield:1.45,cpuReceiveShield:.53,cpuTurnoverShield:1.15,cpuSettle:.44,
+  interceptRadius:13,receiverRadius:28,userPickup:17,cpuPickup:13,shotBlockRadius:10,
   userPassSpeed:1.045,userPassError:.70,humanLanePenalty:200,shotTime:1.10,shotWidth:.087,shootShield:.42,
-  userShotSpread:.83,userShotPower:1.04,cpuShotSpread:1.20,cpuMissBonus:.075,cpuShotPower:.95,keeperSaveDelta:.075,keeperReachDelta:1.7}),
- Hard:Object.freeze({description:'Original challenge: full-speed opponents, tight defense and precise shooting.',
-  cpuSpeed:1,pressGap:0,pressSprint:true,coverRange:160,markWeight:1,markLimit:2,defendDrop:0,defendWidth:1,
-  cpuTackleRadius:23,cpuTackleChance:.56,cpuTackleScale:1,cpuTackleCooldown:.55,userAutoTackle:.56,
-  userReceiveShield:.48,userTurnoverShield:1.15,cpuReceiveShield:.48,cpuTurnoverShield:1.15,cpuSettle:.72,
-  interceptRadius:16,receiverRadius:24,userPickup:15,cpuPickup:10,shotBlockRadius:12,
-  userPassSpeed:1,userPassError:1,humanLanePenalty:115,shotTime:.94,shotWidth:0,shootShield:0,
-  userShotSpread:1,userShotPower:1,cpuShotSpread:1,cpuMissBonus:0,cpuShotPower:1,keeperSaveDelta:0,keeperReachDelta:0})
+  userShotSpread:.83,userShotPower:1.04,cpuShotSpread:1.05,cpuMissBonus:.035,cpuShotPower:1,keeperSaveDelta:.075,keeperReachDelta:1.7}),
+ Hard:Object.freeze({description:'Stronger pressing and more accurate attacks, without a sudden loss of control assists.',
+  cpuSpeed:1,attackSpeed:1.07,cpuPassSpeed:1.12,cpuPassError:.70,cpuReceiver:25,pressGap:0,pressSprint:true,coverRange:160,markWeight:1,markLimit:2,defendDrop:0,defendWidth:1,
+  cpuTackleRadius:23,cpuTackleChance:.56,cpuTackleScale:1,cpuTackleCooldown:.68,userAutoTackle:.56,
+  userReceiveShield:.66,userTurnoverShield:1.30,cpuReceiveShield:.56,cpuTurnoverShield:1.20,cpuSettle:.38,
+  interceptRadius:16,receiverRadius:26,userPickup:16,cpuPickup:14,shotBlockRadius:12,
+  userPassSpeed:1,userPassError:.86,humanLanePenalty:165,shotTime:1.03,shotWidth:.069,shootShield:.27,
+  userShotSpread:.90,userShotPower:1,cpuShotSpread:1,cpuMissBonus:0,cpuShotPower:1,keeperSaveDelta:.025,keeperReachDelta:.55})
 });
 export const DEFAULT_DIFFICULTY='Easy';
 export const validDifficulty=name=>Object.hasOwn(DIFFICULTIES,name);

@@ -1,12 +1,12 @@
-import {makeBackup,readBackup,writeBackup,MAX_BACKUP_BYTES} from './backup.js?v=1';
-import {DIFFICULTIES,DEFAULT_DIFFICULTY,loadDifficulty,saveDifficulty,validDifficulty} from './difficulty.js?v=1';
+import {makeBackup,readBackup,writeBackup,MAX_BACKUP_BYTES} from './backup.js?v=2';
+import {DIFFICULTIES,DEFAULT_DIFFICULTY,loadDifficulty,saveDifficulty,validDifficulty} from './difficulty.js?v=2';
 import {TIERS,FORMATIONS,role,clubs,newCareer,club,table,lineup,teamPower,fixtures,nextFixture,maxWeeks,advance,rollover,sell,funding,upgradeAuctions,auctionStatus,auctionReserved,pendingSignings,placeBid,academyPlayers,promote,reprice,TACTICS,tacticProfile,upgradeTactics,replaceLineup,reshapeLineup,canPlay,positionFit,fitLabel} from './league.js?v=11';
-import {SoccerMatch,renderMatch,shotPowerFactor} from './match.js?v=26';
+import {SoccerMatch,renderMatch,shotPowerFactor} from './match.js?v=27';
 import {INTRO_SECONDS,GOAL_REPLAY_SECONDS,projectMatch,replayView} from './presentation.js?v=2';
-import {PITCH} from './match.js?v=26';
+import {PITCH} from './match.js?v=27';
 import {joystickVector,mobileViewport,visibleViewport,viewportNeedsReset} from './mobile.js?v=3';
 import {loadDream,saveDream,opponent,reward,scout,claim,train,release,xpNeeded,usedPlayers} from './dream.js?v=3';
-import {Room,roomCode,cleanCode,safeTeam,snapshot,applySnapshot,applyInput,movementKeys} from './online.js?v=9';
+import {Room,roomCode,cleanCode,safeTeam,snapshot,applySnapshot,applyInput,movementKeys} from './online.js?v=10';
 const app=document.querySelector('#app'),KEY='touchline-career-v1';
 let installPrompt=null,pendingBackup=null;
 const standalone=()=>matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
@@ -229,7 +229,7 @@ function pregameHtml(m,online){
  const p=projectMatch(m),[h,a]=m.clubs,team=(c,i)=>'<div class="intro-team side-'+i+'" style="--team-color:'+c.color+'">'+crest(c,'big')+'<strong>'+esc(c.name)+'</strong><small>'+c.formation+' · '+Math.round(p.teams[i].ovr)+' OVR</small><small class="intro-style">'+esc(m.tactic(i))+'</small></div>';
  const stat=(label,values)=>'<div class="intro-stat"><b>'+values[0]+'</b><span>'+label+'</span><b>'+values[1]+'</b></div>';
  const [hw,draw,aw]=p.odds;
- return '<section class="intro-stage" aria-label="Pre-match summary"><div class="intro-beams" aria-hidden="true"></div><div class="intro-panel"><div class="intro-eyebrow">TOUCHLINE <span> / </span> MATCH PREVIEW'+(online?'':' · '+m.difficulty.toUpperCase())+'</div><div class="intro-fixture">'+team(h,0)+'<div class="intro-vs">VS</div>'+team(a,1)+'</div><div class="intro-projections"><div class="intro-odds"><span>'+esc(h.short)+' '+hw+'%</span><span>Draw '+draw+'%</span><span>'+aw+'% '+esc(a.short)+'</span></div><div class="intro-odds-bar" aria-hidden="true"><i style="width:'+hw+'%"></i><i style="width:'+draw+'%"></i><i style="width:'+aw+'%"></i></div>'+stat('Expected goals',p.goals.map(v=>v.toFixed(1)))+stat('Projected possession',p.possession.map(v=>v+'%'))+stat('Projected shots',p.shots)+stat('Attack rating',p.teams.map(t=>Math.round(t.attack)))+stat('Defense rating',p.teams.map(t=>Math.round(t.defense)))+'</div><div class="intro-footer"><small>Tap teammates to pass · tap THROUGH to lead a run</small>'+(online?'<strong>Kickoff shortly</strong>':btn('Kick off','kickoff-now','small'))+'</div><div class="intro-timer" aria-hidden="true"><i></i></div></div></section>';
+ return '<section class="intro-stage" aria-label="Pre-match summary"><div class="intro-beams" aria-hidden="true"></div><div class="intro-panel"><div class="intro-eyebrow">TOUCHLINE <span> / </span> MATCH PREVIEW'+(online?'':' · '+m.difficulty.toUpperCase())+'</div><div class="intro-fixture">'+team(h,0)+'<div class="intro-vs">VS</div>'+team(a,1)+'</div><div class="intro-projections"><div class="intro-odds"><span>'+esc(h.short)+' '+hw+'%</span><span>Draw '+draw+'%</span><span>'+aw+'% '+esc(a.short)+'</span></div><div class="intro-odds-bar" aria-hidden="true"><i style="width:'+hw+'%"></i><i style="width:'+draw+'%"></i><i style="width:'+aw+'%"></i></div>'+stat('Expected goals',p.goals.map(v=>v.toFixed(1)))+stat('Projected possession',p.possession.map(v=>v+'%'))+stat('Projected shots',p.shots)+stat('Attack rating',p.teams.map(t=>Math.round(t.attack)))+stat('Defense rating',p.teams.map(t=>Math.round(t.defense)))+'</div><div class="intro-footer"><small>Left stick edge sprints · tap or swipe Pass · Through leads a run</small>'+(online?'<strong>Kickoff shortly</strong>':btn('Kick off','kickoff-now','small'))+'</div><div class="intro-timer" aria-hidden="true"><i></i></div></div></section>';
 }
 function highlightHtml(m,g,online){
  const club=m.clubs[g.side];
@@ -240,7 +240,7 @@ function launchMatch(h,a,user,kind){
  const online=kind==='online',host=online&&room?.host;
  match=new SoccerMatch(h,a,user,{multiplayer:!!host,difficulty:online?'Hard':difficulty,onEnd:(score)=>{completeMatch(score);if(host)room?.send(snapshot(match));overlay()}});
  match.intro=true;match.introUntil=performance.now()+INTRO_SECONDS*1000;
- app.innerHTML='<main class="match-view"><div class="match-top">'+brand()+'<div class="actions">'+(online?'<span class="tag good online-status">ONLINE · '+(host?'HOST':'GUEST')+'</span>':'<button class="btn secondary small match-menu" data-action="pause" aria-label="Pause · Tactics"><span class="desktop-label">Pause · Tactics</span><span class="mobile-label" aria-hidden="true">Ⅱ</span></button>')+' <button class="btn secondary small match-menu" data-action="exit-match" aria-label="Exit"><span class="desktop-label">Exit</span><span class="mobile-label" aria-hidden="true">×</span></button>'+'</div></div><div class="scorebar"><div class="score-team">'+crest(h)+'<span class="team-full">'+esc(h.name)+'</span></div><div class="score-center"><strong id="score">0 : 0</strong><div id="clock"><span id="clock-time">00:00 · 1ST</span><span id="clock-odds"></span></div></div><div class="score-team">'+'<span class="team-full">'+esc(a.name)+'</span>'+crest(a)+'</div></div><div class="stadium"><canvas id="pitch" width="1040" height="690" aria-label="Live eleven-a-side soccer match"></canvas><div id="event" class="match-banner" hidden></div><div id="shot-meter" hidden style="position:absolute;bottom:13%;left:50%;transform:translateX(-50%);width:min(78%,340px);background:#0a1626f5;color:white;border-radius:12px;padding:12px 16px;text-align:center;pointer-events:none;font:bold 13px system-ui;box-shadow:0 5px 20px #0006"><span class="desktop-label">TAP AGAIN IN GREEN · E / C / SPACE</span><span class="mobile-label">TAP SHOOT IN GREEN</span><div style="display:flex;justify-content:space-between;gap:5px;margin-top:5px;font-size:10px;color:#d6e7da"><span id="shot-power">POWER 28%</span><span id="shot-range"></span></div><div style="position:relative;height:15px;margin-top:6px;background:linear-gradient(90deg,#ed725c,#ffc759 60%,#ed725c);border-radius:5px"><div id="sweet" style="position:absolute;height:100%;background:#2ddc84;box-shadow:inset 0 0 0 2px #baffcb"></div><div id="needle" style="position:absolute;top:-4px;height:23px;width:4px;background:white;box-shadow:0 0 0 2px #142137;border-radius:3px;transform:translateX(-50%)"></div></div></div><div id="presentation" hidden></div><div id="overlay"></div></div><div class="match-bottom"><div class="active-info"><strong id="active-name"></strong><small id="active-pos" style="margin-left:8px"></small><div class="energy"><i id="energy"></i></div></div><div class="keys"><span class="key">WASD / ↑↓←→</span> Move · <span class="key">F / X</span> Pass / tackle · <span class="key">E / C</span> Shoot twice · <span class="key">Q</span> Switch · <span class="key">SHIFT</span> Sprint</div><div id="possession" class="tag good"></div></div><div class="aim-hint">Tap a teammate to pass · tap the THROUGH marker to lead a run · tap the goal or Shoot, then release in green</div><div class="touch-controls"><button type="button" id="joystick" class="joystick" aria-label="Move player joystick"><span class="joystick-cross" aria-hidden="true"></span><span id="joystick-knob" class="joystick-knob" aria-hidden="true"></span></button><div class="touch-actions"><button data-key="shift" aria-label="Hold to sprint">Sprint</button><button data-key="q" aria-label="Switch player">Switch</button><button data-key="pass" aria-label="Pass or tackle">Pass</button><button data-key="shoot" aria-label="Shoot">Shoot</button></div></div></main>';
+ app.innerHTML='<main class="match-view"><div class="match-top">'+brand()+'<div class="actions">'+(online?'<span class="tag good online-status">ONLINE · '+(host?'HOST':'GUEST')+'</span>':'<button class="btn secondary small match-menu" data-action="pause" aria-label="Pause · Tactics"><span class="desktop-label">Pause · Tactics</span><span class="mobile-label" aria-hidden="true">Ⅱ</span></button>')+' <button class="btn secondary small match-menu" data-action="exit-match" aria-label="Exit"><span class="desktop-label">Exit</span><span class="mobile-label" aria-hidden="true">×</span></button>'+'</div></div><div class="scorebar"><div class="score-team">'+crest(h)+'<span class="team-full">'+esc(h.name)+'</span></div><div class="score-center"><strong id="score">0 : 0</strong><div id="clock"><span id="clock-time">00:00 · 1ST</span><span id="clock-odds"></span></div></div><div class="score-team">'+'<span class="team-full">'+esc(a.name)+'</span>'+crest(a)+'</div></div><div class="stadium"><canvas id="pitch" width="1040" height="690" aria-label="Live eleven-a-side soccer match"></canvas><div id="event" class="match-banner" hidden></div><div id="shot-meter" hidden style="position:absolute;bottom:13%;left:50%;transform:translateX(-50%);width:min(78%,340px);background:#0a1626f5;color:white;border-radius:12px;padding:12px 16px;text-align:center;pointer-events:none;font:bold 13px system-ui;box-shadow:0 5px 20px #0006"><span class="desktop-label">TAP AGAIN IN GREEN · E / C / SPACE</span><span class="mobile-label">TAP SHOOT IN GREEN</span><div style="display:flex;justify-content:space-between;gap:5px;margin-top:5px;font-size:10px;color:#d6e7da"><span id="shot-power">POWER 28%</span><span id="shot-range"></span></div><div style="position:relative;height:15px;margin-top:6px;background:linear-gradient(90deg,#ed725c,#ffc759 60%,#ed725c);border-radius:5px"><div id="sweet" style="position:absolute;height:100%;background:#2ddc84;box-shadow:inset 0 0 0 2px #baffcb"></div><div id="needle" style="position:absolute;top:-4px;height:23px;width:4px;background:white;box-shadow:0 0 0 2px #142137;border-radius:3px;transform:translateX(-50%)"></div></div></div><div id="presentation" hidden></div><div id="overlay"></div></div><div class="match-bottom"><div class="active-info"><strong id="active-name"></strong><small id="active-pos" style="margin-left:8px"></small><div class="energy"><i id="energy"></i></div></div><div class="keys"><span class="key">WASD / ↑↓←→</span> Move · <span class="key">F / X</span> Pass / tackle · <span class="key">E / C</span> Shoot twice · <span class="key">Q</span> Switch · <span class="key">Z / V / B</span> Through / cross / clear · <span class="key">SHIFT</span> Sprint</div><div id="possession" class="tag good"></div></div><div class="aim-hint">Tap a teammate or use Pass · swipe Pass to aim · Z through ball, V cross, B clear</div><div class="touch-controls"><button type="button" id="joystick" class="joystick" aria-label="Move player joystick"><span class="joystick-cross" aria-hidden="true"></span><span id="joystick-knob" class="joystick-knob" aria-hidden="true"></span><span class="joystick-sprint" aria-hidden="true">SPRINT EDGE</span></button><div class="touch-actions"><button data-key="through" aria-label="Through ball or hold to press">Through</button><button data-key="loft" aria-label="Cross or clear the ball">Cross</button><button data-key="pass" aria-label="Tap to pass, swipe to aim, tackle when defending">Pass</button><button data-key="shoot" aria-label="Shoot or switch player">Shoot</button></div></div></main>';
  // Put the same controls directly over the pitch on desktop and mobile.
  const stage=document.querySelector('#presentation');stage.innerHTML=pregameHtml(match,online);stage.hidden=false;
  const controls=document.querySelector('.touch-controls');
@@ -254,10 +254,10 @@ function launchMatch(h,a,user,kind){
   if(!match||match.paused||match.ended||stickPointer!==e.pointerId)return;
   const r=joy.getBoundingClientRect(),radius=r.width*.33;
   const v=joystickVector(e.clientX-r.left-r.width/2,e.clientY-r.top-r.height/2,radius);
-  match.setStick(v.x,v.y);knob.style.transform='translate('+v.knobX+'px,'+v.knobY+'px)';
+  match.setStick(v.x,v.y);const sprint=Math.hypot(v.x,v.y)>.91;if(sprint)match.input.add('shift');else match.input.delete('shift');joy.classList.toggle('sprinting',sprint);knob.style.transform='translate('+v.knobX+'px,'+v.knobY+'px)';
  }
  function releaseStick(){
-  const id=stickPointer;stickPointer=null;match?.setStick();knob.style.transform='translate(0px,0px)';joy.classList.remove('engaged');
+  const id=stickPointer;stickPointer=null;match?.setStick();match?.input.delete('shift');knob.style.transform='translate(0px,0px)';joy.classList.remove('engaged','sprinting');
   if(id!==null&&joy.hasPointerCapture(id))joy.releasePointerCapture(id);
  }
  resetTouch=()=>{
@@ -269,10 +269,30 @@ function launchMatch(h,a,user,kind){
  });
  joy.addEventListener('pointermove',moveStick);
  for(const name of ['pointerup','pointercancel','lostpointercapture'])joy.addEventListener(name,e=>{if(stickPointer===e.pointerId)releaseStick()});
+ // Action thumb is independent of the movement stick. Tap for a smart
+ // pass, or swipe from the button toward a receiver without stopping.
  for(const b of actionButtons){
-  const k=b.dataset.key;
-  b.addEventListener('pointerdown',e=>{if(!match||match.paused||match.ended||b.dataset.pointer||e.button!==0)return;e.preventDefault();e.stopPropagation();b.dataset.pointer=String(e.pointerId);b.setPointerCapture(e.pointerId);b.classList.add('held');match.input.add(k);sendAction(k)});
-  for(const name of ['pointerup','pointercancel','lostpointercapture'])b.addEventListener(name,e=>{if(b.dataset.pointer!==String(e.pointerId))return;delete b.dataset.pointer;b.classList.remove('held');match?.input.delete(k)});
+  const k=b.dataset.key;let down=null;
+  b.addEventListener('pointerdown',e=>{
+   if(!match||match.paused||match.ended||match.intro||match.highlight||b.dataset.pointer||e.button!==0)return;
+   e.preventDefault();e.stopPropagation();b.dataset.pointer=String(e.pointerId);b.setPointerCapture(e.pointerId);b.classList.add('held');
+   const owns=match.ball.owner?.side===match.user;
+   down={x:e.clientX,y:e.clientY,owns};
+   if(k==='shoot')sendAction(owns?'shoot':'shoot-switch');
+   if(k==='pass'&&!owns)sendAction('smart-pass');
+   if(k==='through'&&!owns){sendAction('press-select');match.input.add('press')}
+  });
+  b.addEventListener('pointerup',e=>{
+   if(b.dataset.pointer!==String(e.pointerId)||!down)return;
+   const dx=e.clientX-down.x,dy=e.clientY-down.y,length=Math.hypot(dx,dy),aim=length>14?{x:dx/length,y:dy/length}:null;
+   if(k==='pass'&&down.owns&&match?.ball.owner?.side===match?.user)sendAction('smart-pass',aim);
+   if(k==='through'&&down.owns&&match?.ball.owner?.side===match?.user)sendAction('through',aim);
+   if(k==='loft')sendAction('loft',aim);
+  });
+  for(const name of ['pointerup','pointercancel','lostpointercapture'])b.addEventListener(name,e=>{
+   if(b.dataset.pointer!==String(e.pointerId))return;delete b.dataset.pointer;b.classList.remove('held');down=null;
+   if(k==='through')match?.input.delete('press');
+  });
  }
  function fit(){
   const touch=touchQuery.matches||new URLSearchParams(location.search).get('touch')==='1';
@@ -353,8 +373,11 @@ function launchMatch(h,a,user,kind){
   const distance=shot.distance??Math.hypot(m.goalX(m.user)-shot.player.x,PITCH.cy-shot.player.y);
   document.querySelector('#shot-range').textContent=Math.round(distance/(PITCH.right-PITCH.left)*105)+'m'+(Number.isFinite(shot.maxRange)&&distance>shot.maxRange?' · TOO FAR':distance>580?' · LONG':'');
  }
- document.querySelector('[data-key="shoot"]').textContent=shot?'Finish!':'Shoot';
- document.querySelector('[data-key="pass"]').textContent=m.ball.owner?.side===m.user?'Pass':'Tackle';
+ const owns=m.ball.owner?.side===m.user,depth=owns?(m.ball.owner.x-m.goalX(1-m.user))*m.dir(m.user):0;
+ view.classList.toggle('is-defending',!owns);
+ for(const [key,label] of [['shoot',shot?'Finish!':owns?'Shoot':'Switch'],['pass',owns?'Pass':'Tackle'],['through',owns?'Through':'Press'],['loft',owns&&depth>=840?'Cross':'Clear']]){
+  const button=document.querySelector('[data-key="'+key+'"]');if(button.textContent!==label)button.textContent=label;
+ }
  document.querySelector('#score').textContent=m.score.join(' : ');document.querySelector('#clock-time').textContent=String(m.minute).padStart(2,'0')+':00 · '+(m.half===1?'1ST':'2ND');if(!m.touchHud)document.querySelector('#clock-odds').textContent=' · WIN '+m.odds()[m.user*2]+'%';let p=m.current(),e=document.querySelector('#event');e.hidden=!!shot||m.flash<=0||m.intro||!!shownGoal;e.textContent=m.event;e.classList.toggle('positive',/Perfect|linked passes|Through ball received|Clean tackle/.test(m.event));document.querySelector('#active-name').textContent=p?.name||'';document.querySelector('#active-pos').textContent=p?p.slot+' · '+p.ovr+' OVR':'';document.querySelector('#energy').style.width=(p?.energy||0)+'%';document.querySelector('#possession').textContent=m.piece?m.piece.type.toUpperCase():m.ball.owner?.side===m.user?(m.ball.owner.shield>0?'PROTECTED':'IN POSSESSION'):m.ball.owner?'DEFENDING':'LOOSE BALL';
  if((m.paused||m.ended)&&stickPointer!==null)clearMatchInput();
  if(matchKind==='online'&&m.ended){completeMatch(m.score);overlay()}else if(matchKind==='online'&&!m.paused&&document.querySelector('.match-overlay'))overlay();else if(m.paused&&!document.querySelector('.match-overlay'))overlay();if(!m.ended)raf=requestAnimationFrame(frame)}
@@ -390,7 +413,7 @@ function overlay(mode=''){
 function clearMatchInput(){match?.clearInput();resetTouch?.()}
 function togglePause(){if(!match||match.intro||match.ended||matchKind==='online')return;match.paused=!match.paused;clearMatchInput();match.spacePress=null;match.aim=null;overlay()}
 function endMatch(){clearMatchInput();resetTouch=null;cancelAnimationFrame(raf);match=null;page='overview';if(matchKind==='online'){closeRoom();roomStatus='Match complete.'}matchKind='career';render()}
-window.addEventListener('keydown',e=>{if(!match)return;if(['SELECT','INPUT','TEXTAREA'].includes(e.target.tagName))return;if(match.intro||match.highlight)return;let k=e.key.toLowerCase();if(match.paused&&k!=='escape'&&k!=='p')return;if(['arrowup','arrowdown','arrowleft','arrowright','w','a','s','d','shift',' ','x','z','c','e','f','q','escape','p'].includes(k)){e.preventDefault();if(k==='escape'||k==='p'){if(!e.repeat)togglePause();return}if(k===' '){if(!e.repeat)sendSpace();return}match.input.add(k);if(!e.repeat)sendAction(k==='e'?'shoot':k==='f'?'pass':k)}})
+window.addEventListener('keydown',e=>{if(!match)return;if(['SELECT','INPUT','TEXTAREA'].includes(e.target.tagName))return;if(match.intro||match.highlight)return;let k=e.key.toLowerCase();if(match.paused&&k!=='escape'&&k!=='p')return;if(['arrowup','arrowdown','arrowleft','arrowright','w','a','s','d','shift',' ','x','z','c','e','f','q','v','b','escape','p'].includes(k)){e.preventDefault();if(k==='escape'||k==='p'){if(!e.repeat)togglePause();return}if(k===' '){if(!e.repeat)sendSpace();return}match.input.add(k);if(!e.repeat)sendAction(k==='e'?'shoot':k==='f'?'pass':k==='v'?'loft':k==='b'?'clear':k)}})
 window.addEventListener('keyup',e=>match?.input.delete(e.key.toLowerCase()));
 function backgroundMatch(){if(match&&!match.ended){clearMatchInput();match.spacePress=null;match.aim=null;if(matchKind!=='online'&&!match.intro&&!match.highlight){match.paused=true;overlay()}else if(room&&!room.host)room.send({type:'input',keys:[],stick:{x:0,y:0}})}}
 window.addEventListener('blur',backgroundMatch);document.addEventListener('visibilitychange',()=>{if(document.hidden)backgroundMatch()});
@@ -482,7 +505,7 @@ function handleRoom(a){
  renderOnline();room.open();
 }
 function leaveOnline(message){clearMatchInput();resetTouch=null;cancelAnimationFrame(raf);match=null;closeRoom();matchKind='career';mode='online';roomStatus=message;renderOnline()}
-function sendAction(key){if(!match||match.intro||match.highlight)return;if(matchKind==='online'&&!room?.host){if(!['shift','w','a','s','d','arrowup','arrowdown','arrowleft','arrowright'].includes(key))room?.send({type:'action',key})}else match.action(key)}
+function sendAction(key,aim=null){if(!match||match.intro||match.highlight)return;if(matchKind==='online'&&!room?.host){if(!['shift','w','a','s','d','arrowup','arrowdown','arrowleft','arrowright'].includes(key))room?.send({type:'action',key,aim})}else match.action(key,aim)}
 function sendSpace(){if(!match||match.intro||match.highlight)return;if(matchKind==='online'&&!room?.host)room?.send({type:'space'});else match.space(performance.now())}
 function sendTap(index){if(!match||match.intro||match.highlight)return;if(matchKind==='online'&&!room?.host)room?.send({type:'tap-player',index});else match.tapPlayer(index)}
 function sendPointer(start,end,radius){if(!match||match.intro||match.highlight)return;if(matchKind==='online'&&!room?.host)room?.send({type:'pointer',start,end,radius});else match.pointerAction(start,end,radius)}

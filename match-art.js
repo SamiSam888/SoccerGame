@@ -164,8 +164,8 @@ export function drawAthlete(ctx,p,kit,active,ownBall,tick,ui=1){
 export function drawMatchBall(ctx,b,tick){
  const speed=Math.hypot(b.vx||0,b.vy||0);
  const arc=b.kind==='parry'&&b.over?Math.sin(Math.PI*clamp((.5-b.lock)*2,0,1))*48:
-  b.kind==='pass'&&['Throw-in','Corner'].includes(b.delivery)?Math.sin(Math.PI*clamp(1-speed**2/Math.max(1,2*b.decel*b.roll),0,1))*(b.delivery==='Corner'?36:20):0;
- if(!b.owner&&speed>210&&(b.kind==='shot'||b.kind==='pass'||b.kind==='rebound')){
+  ['pass','clearance'].includes(b.kind)&&['Throw-in','Corner','Cross','Clearance'].includes(b.delivery)?Math.sin(Math.PI*clamp(1-speed**2/Math.max(1,2*b.decel*b.roll),0,1))*(b.delivery==='Clearance'?62:['Corner','Cross'].includes(b.delivery)?42:20):0;
+ if(!b.owner&&speed>210&&(b.kind==='shot'||b.kind==='pass'||b.kind==='clearance'||b.kind==='rebound')){
   const ux=b.vx/speed,uy=b.vy/speed,len=clamp(speed*.055,10,58);
   for(let i=3;i>=1;i--){const f=i/3;circle(ctx,b.x-ux*len*f,b.y-arc-uy*len*f,5.5*(1-f*.65),b.kind==='shot'?['','#fce5a87a','#fce5a840','#fce5a81b'][i]:['','#e2f6df62','#e2f6df36','#e2f6df16'][i])}
  }

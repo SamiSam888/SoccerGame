@@ -61,7 +61,7 @@ test('equal-rated computer-controlled defenders have equal legal challenge odds 
  for(const side of [0,1]){
   const m=make(),o=m.ownPlayers(1-side)[9],p=m.ownPlayers(side)[2];
   o.x=1300;o.y=680;o.vx=o.vy=0;o.dribbleX=1;o.dribbleY=0;
-  p.x=o.x+15;p.y=o.y+5;p.ovr=p.def=o.ovr=75;
+  p.x=o.x+15;p.y=o.y+5;p.ovr=p.def=o.ovr=o.pace=o.pass=75;
   m.give(o,0);o.shield=0;p.think=p.challenge=0;
   m.random=()=>.55;m.tackle(p);assert.equal(m.ball.owner,p);
  }
