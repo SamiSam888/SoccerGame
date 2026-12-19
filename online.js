@@ -1,4 +1,4 @@
-import {TACTICS} from './league.js?v=12';
+import {TACTICS} from './league.js?v=13';
 // Private, casual peer-to-peer rooms. Only the host advances the match simulation.
 const PREFIX='touchline-room-v1-';
 const ALPHABET='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
