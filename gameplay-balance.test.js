@@ -38,9 +38,9 @@ test('loft button performs a cross high up the field and a finite, upfield clear
  for(const half of [1,2]){
   const m=make();m.half=half;m.kickoff(0);const p=m.current(),d=m.dir(0),gx=m.goalX(0),q=m.ownPlayers(0)[8];
   park(m);p.x=gx-d*280;p.y=PITCH.cy+330;q.x=gx-d*120;q.y=PITCH.cy;m.give(p);
-  m.action('loft');assert.equal(m.ball.delivery,'Cross');assert.equal(m.ball.target,q);assert.equal(m.ball.kind,'pass');
+  m.action('loft',{x:d*.4,y:-.9});assert.equal(m.ball.delivery,'Cross');assert.equal(m.ball.target,q);assert.equal(m.ball.kind,'pass');
   assert(m.stats[0].passes>0);
-  p.x=m.goalX(1)+d*150;p.y=PITCH.cy;m.give(p);m.action('loft');
+  p.x=m.goalX(1)+d*150;p.y=PITCH.cy;m.give(p);m.action('loft',{x:d,y:0});
   assert.equal(m.ball.kind,'clearance');assert.equal(m.ball.delivery,'Clearance');assert(m.ball.vx*d>0);assert(m.ball.decel>0);
   assert(m.ball.roll<=850);assert.equal(m.ball.target,null);
  }

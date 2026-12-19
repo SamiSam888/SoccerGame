@@ -21,7 +21,7 @@ test('host and guest control different players and share match state',()=>{
  let home=m.ball.owner,hx=home.x;m.input.add('arrowright');m.step(.05);assert(home.x>hx);m.input.clear();
  m.kickoff(1);let away=m.ball.owner,ax=away.x;
  applyInput(m,{type:'input',keys:['arrowleft','invalid']},0);m.step(.05);assert(away.x<ax);assert.equal(m.user,0);assert(!m.input.has('arrowleft'));
- applyInput(m,{type:'action',key:'pass'},0);assert.equal(m.stats[1].passes,1);
+ const outlet=m.ownPlayers(1).find(q=>q.slot==='CM');applyInput(m,{type:'action',key:'pass',aim:{x:outlet.x-away.x,y:outlet.y-away.y}},0);assert.equal(m.stats[1].passes,1);
  assert(applySnapshot(g,JSON.parse(JSON.stringify(snapshot(m)))));assert.deepEqual(g.score,m.score);assert.equal(g.current().side,1);assert.equal(g.ball.x,m.ball.x);
  for(let i=0;i<200&&!m.ended;i++){if(m.paused)m.resume();m.step(.05)}
  assert(m.ended);assert.equal(usedPlayers(m,0).length,11);assert(applySnapshot(g,JSON.parse(JSON.stringify(snapshot(m)))));assert(g.ended);

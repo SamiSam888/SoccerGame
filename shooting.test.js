@@ -10,7 +10,7 @@ const make=(side=0,difficulty='Easy',random=()=>.5,multiplayer=false)=>{
 function setup(m,distance,withKeeper=false){
  const side=m.user,d=m.dir(side),gx=m.goalX(side),p=m.ownPlayers(side).find(q=>q.slot==='ST'),k=m.ownPlayers(1-side)[0];
  for(const r of m.players){r.x=PITCH.cx;r.y=PITCH.top+55;r.vx=r.vy=0}
- p.x=gx-d*distance;p.y=PITCH.cy;p.vx=p.vy=0;p.ovr=p.shot=80;
+ p.x=gx-d*distance;p.y=PITCH.cy;p.vx=p.vy=0;p.dribbleX=p.face=d;p.dribbleY=0;p.ovr=p.shot=80;
  if(withKeeper){k.x=gx-d*20;k.y=PITCH.cy;k.ovr=78}
  const original=m.ai.bind(m);
  m.ai=(q,dt)=>{if(withKeeper&&q===k)original(q,dt)};

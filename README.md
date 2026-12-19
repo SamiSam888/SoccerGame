@@ -11,7 +11,7 @@ Open http://localhost:8000. Alternatively publish the repository root with GitHu
 
 ## Controls
 
-Both desktop and mobile have an on-pitch joystick and compact two-row Pass, Shoot, Through and Cross/Clear buttons. Tap a teammate directly to pass, even near the goal. On PC, drag the joystick with the mouse or use WASD/arrow keys and click the action buttons. Defenders must approach the ball from the side or front; a player cannot steal it through the carrier’s back.
+Both desktop and mobile have an on-pitch joystick and compact two-row Pass, Shoot, Through and Cross/Clear buttons. Tap a teammate directly to aim at that exact player, even near the goal. Automatic passes, through balls and crosses follow a strict 100° cone (50° either side of moving or last-facing direction). If nobody is in the cone the player keeps possession. Swipe an action button to aim independently of the movement stick; the pitch arc and receiver highlight show the actual aim. On PC, drag the joystick with the mouse or use WASD/arrow keys and click the action buttons. Defenders must approach the ball from the side or front; a player cannot steal it through the carrier’s back.
 - WASD or arrows: move
 - Shift: sprint
 - F / X: immediate pass on attack or tackle on defense; Space also works (with double-tap detection)
@@ -19,7 +19,7 @@ Both desktop and mobile have an on-pitch joystick and compact two-row Pass, Shoo
 - Z: through pass; V: lofted cross (or clearance from deep); B: clearance
 - Q: switch player
 - Esc or P: pause
-- Tap/click a teammate to pass. Use Switch to change selected players on defense. Tap the attacking goal or swipe toward it to aim a shot. Touch controls are available on mobile devices.
+- Tap/click a teammate to pass. Use Switch to change selected players on defense. Tap the attacking goal or swipe toward it to aim a shot; the Shoot button uses movement/facing to aim within the goal mouth. Clear sends the ball along your movement/facing or explicit swipe direction. Touch controls are available on mobile devices.
 
 Matches last five real minutes with an extra-large, horizontally and vertically scrolling pitch, with halftime, side changes, goals, keeper saves, corners, throw-ins and goal kicks. Build your starting XI, choose four formations and seven team strategies, sign or sell players, and play or simulate every round. At season end, three clubs move each way between adjacent divisions. Teams play home and away in a single table per tier. Generated player names, ratings, wages (informational only), club colors, crests, budgets, fixtures, and the promotion system are fictional game data. The game is not affiliated with MLS, USL, or any clubs.
 

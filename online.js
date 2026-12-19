@@ -80,7 +80,7 @@ export class Room{
  fail(message){if(this.closed)return;this.close();this.onClose(message)}
  close(){if(this.closed)return;this.closed=true;clearTimeout(this.timer);try{this.conn?.close();this.peer?.destroy()}catch{}}
 }
-const pfields=['x','y','vx','vy','energy','face','shield','anim','phase','dive','diveDir','animKind','animX','animY'];
+const pfields=['x','y','vx','vy','energy','face','shield','anim','phase','dive','diveDir','animKind','animX','animY','dribbleX','dribbleY'];
 const bfields=['x','y','vx','vy','lock','last','kind','delivery','over','decel','roll','header'];
 export function snapshot(m){
  const idx=p=>p?m.players.indexOf(p):-1;
@@ -108,7 +108,7 @@ export function applyInput(m,msg,now){
  m.withControl(1,()=>{
   if(msg.type==='input'&&Array.isArray(msg.keys)){m.clearInput();for(const k of msg.keys.slice(0,12))if(keys.has(k))m.input.add(k);if(Number.isFinite(msg.stick?.x)&&Number.isFinite(msg.stick?.y))m.setStick(msg.stick.x,msg.stick.y)}
   if(msg.type==='action'&&actions.has(msg.key)){const a=msg.aim,mag=Math.hypot(a?.x,a?.y);m.action(msg.key,Number.isFinite(mag)&&mag>.15?{x:a.x/mag,y:a.y/mag}:null)}
-  if(msg.type==='space')m.space(now);
+  if(msg.type==='space')m.space(now,msg.aim);
   if(msg.type==='tap-player'&&Number.isInteger(msg.index)&&msg.index>=0&&msg.index<22)m.tapPlayer(msg.index);
   if(msg.type==='pointer'&&[msg.start?.x,msg.start?.y,msg.end?.x,msg.end?.y,msg.radius].every(Number.isFinite)){
    const point=p=>({x:Math.max(0,Math.min(2540,p.x)),y:Math.max(0,Math.min(1360,p.y))});
